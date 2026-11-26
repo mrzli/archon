@@ -24,6 +24,7 @@ RETAIL_ADDONS = %w[
 ].freeze
 
 FOREVER_ADDONS = %w[
+  github:ATTWoWAddon/AllTheThings
   github:Questie/Questie
   github:Nevcairiel/HandyNotes github:kemayo/wow-handynotes-forever
   github:Nevcairiel/GatherMate2

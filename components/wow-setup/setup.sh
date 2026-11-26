@@ -29,9 +29,9 @@ Retail add-ons:
   Midnight is bundled with BtWQuests.
 
 WoW Forever add-ons:
-  Questie (with QuestieTrace), HandyNotes, HandyNotes: WoW Forever,
-  GatherMate2, Deadly Boss Mods with its Forever raid and dungeon modules,
-  EllesmereUI, BugSack, TomTom
+  ALL THE THINGS, Questie (with QuestieTrace), HandyNotes,
+  HandyNotes: WoW Forever, GatherMate2, Deadly Boss Mods with its Forever
+  raid and dungeon modules, EllesmereUI, BugSack, TomTom
   Auctionator, BugGrabber, Forever Loot Sparkles, InteractGlow, and Leatrix
   Maps (fixed releases; newer versions require a script update)
 
@@ -248,6 +248,7 @@ retail_addons=(
 )
 
 forever_addons=(
+  github:ATTWoWAddon/AllTheThings
   github:Questie/Questie # Includes QuestieTrace.
   github:Nevcairiel/HandyNotes
   github:kemayo/wow-handynotes-forever # HandyNotes: WoW Forever
