@@ -38,21 +38,24 @@ def assert(value, message = 'assertion failed')
   raise message unless value
 end
 
-def write_archive(path, folder)
-  _, error, status = Open3.capture3('python3', '-c', <<~PYTHON, path, folder)
+def write_archive(path, *folders)
+  _, error, status = Open3.capture3('python3', '-c', <<~PYTHON, path, *folders)
     import sys, zipfile
     with zipfile.ZipFile(sys.argv[1], 'w') as archive:
-        archive.writestr(sys.argv[2] + '/' + sys.argv[2] + '.toc', '## Interface: 16001\\n')
+        for folder in sys.argv[2:]:
+            archive.writestr(folder + '/' + folder + '.toc', '## Interface: 16001\\n')
   PYTHON
   assert status.success?, error
 end
 
-# Returns a pin's URL and SHA-256 from setup.sh's pin array for the folder.
+# Returns a pin's URL, SHA-256, and further folders from setup.sh's pin array
+# for the folder.
 def pin(source, folder)
-  match = source.match(/\('?#{Regexp.escape(folder)}'? \S+\n\s+'?(https:\S+?)'?\n\s+(\h{64})\)/)
+  match = source.match(/\('?#{Regexp.escape(folder)}'? \S+\n\s+'?(https:\S+?)'?\n\s+(\h{64})(?:\n\s+([^)]+))?\)/)
   raise "no pin for #{folder}" unless match
 
-  match.captures
+  url, sha, folders = match.captures
+  [url, sha, folders.to_s.split]
 end
 
 def fixture(games: %w[retail forever])
@@ -70,20 +73,20 @@ def fixture(games: %w[retail forever])
     archives = { 'Auctionator' => "#{root}/auctionator.zip", '!BugGrabber' => "#{root}/buggrabber.zip",
                  'ForeverLootSparkles' => "#{root}/foreverlootsparkles.zip",
                  'InteractGlow' => "#{root}/interactglow.zip",
-                 'Leatrix_Maps' => "#{root}/leatrixmaps.zip" }
+                 'Leatrix_Maps' => "#{root}/leatrixmaps.zip", 'ItemTree' => "#{root}/itemtree.zip" }
     source = File.read(SCRIPT)
     # The fake curl serves each archive for its pin's exact URL, and for the
     # URL that run_pinned passes.
     archives_by_url = {}
     archives.each do |folder, archive|
-      url, sha = pin(source, folder)
+      url, sha, more_folders = pin(source, folder)
       archives_by_url[url] = archive
       archives_by_url["https://example.invalid/#{folder}.zip"] = archive
       if folder == 'Auctionator' && ENV['AUCTIONATOR_TEST_ARCHIVE']
         FileUtils.cp(ENV.fetch('AUCTIONATOR_TEST_ARCHIVE'), archive)
         next
       end
-      write_archive(archive, folder)
+      write_archive(archive, folder, *more_folders)
       source = source.sub(sha, Digest::SHA256.file(archive).hexdigest)
     end
     script = "#{root}/setup.sh"
@@ -172,10 +175,10 @@ def fixture(games: %w[retail forever])
       command = Shellwords.join(['/bin/bash', script])
       Open3.capture3(env.merge(extra), 'script', '-qec', command, '/dev/null', stdin_data: '')
     end
-    run_pinned = lambda do |game_dir, folder, **extra|
+    run_pinned = lambda do |game_dir, folder, *more_folders, **extra|
       sha = Digest::SHA256.file(archives.fetch(folder)).hexdigest
       Open3.capture3(env.merge(extra), '/bin/bash', "#{root}/install-pinned-addon.sh",
-                     game_dir, folder, 'test', "https://example.invalid/#{folder}.zip", sha)
+                     game_dir, folder, 'test', "https://example.invalid/#{folder}.zip", sha, *more_folders)
     end
     yield home, dirs, env, run, run_pinned, run_tty
   end
@@ -223,6 +226,7 @@ fixture do |home, dirs, env, run|
     assert output.include?('Installing ForeverLootSparkles v2.1.0 (pinned')
     assert output.include?('Installing InteractGlow 0.2.1 (pinned')
     assert output.include?('Installing Leatrix_Maps 1.60.36 (pinned')
+    assert output.include?('Installing ItemTree v1.3.0 (pinned')
     dirs.each_value do |dir|
       auctionator = "#{dir}/Interface/AddOns/Auctionator"
       assert !Dir["#{auctionator}/*.toc"].empty?
@@ -239,6 +243,10 @@ fixture do |home, dirs, env, run|
   assert !Dir.exist?("#{dirs.fetch('retail')}/Interface/AddOns/InteractGlow"), 'InteractGlow is Forever only'
   assert Dir.exist?("#{dirs.fetch('forever')}/Interface/AddOns/Leatrix_Maps")
   assert !Dir.exist?("#{dirs.fetch('retail')}/Interface/AddOns/Leatrix_Maps"), 'Leatrix Maps is Forever only'
+  %w[ItemTree ItemTree_Data ItemTree_Professions].each do |folder|
+    assert Dir.exist?("#{dirs.fetch('forever')}/Interface/AddOns/#{folder}"), "#{folder} must be installed"
+    assert !Dir.exist?("#{dirs.fetch('retail')}/Interface/AddOns/#{folder}"), 'ItemTree is Forever only'
+  end
   { 'wow-retail' => RETAIL_ADDONS, 'wow-forever' => FOREVER_ADDONS }.each do |profile, expected|
     installed = state(home, profile)
     assert installed.keys.sort == expected.sort, "#{profile} must install exactly its add-ons"
@@ -343,6 +351,62 @@ end
     assert Dir["#{dirs.fetch('forever')}/Interface/AddOns/.pinned-*"].empty?
   end
   puts "PASS pinned add-on #{failure} failure preserves existing installation"
+end
+
+ITEMTREE_FOLDERS = %w[ItemTree ItemTree_Data ItemTree_Professions].freeze
+
+# Creates the given add-on folders, each holding a file that marks the old copy.
+def existing_addons(addons_dir, folders)
+  folders.each do |folder|
+    FileUtils.mkdir_p("#{addons_dir}/#{folder}")
+    File.write("#{addons_dir}/#{folder}/old", 'existing addon')
+  end
+end
+
+fixture(games: ['forever']) do |_home, dirs, _env, _run, run_pinned|
+  addons_dir = "#{dirs.fetch('forever')}/Interface/AddOns"
+  existing_addons(addons_dir, ITEMTREE_FOLDERS)
+  _, error, status = run_pinned.call(dirs.fetch('forever'), *ITEMTREE_FOLDERS)
+  assert status.success?, error
+  ITEMTREE_FOLDERS.each do |folder|
+    assert File.exist?("#{addons_dir}/#{folder}/#{folder}.toc"), "#{folder} must be installed"
+    assert !File.exist?("#{addons_dir}/#{folder}/old"), "#{folder} must be replaced"
+  end
+  assert Dir["#{addons_dir}/.pinned-*"].empty?
+  puts 'PASS pinned add-on replaces every folder its release ships'
+end
+
+fixture(games: ['forever']) do |_home, dirs, _env, _run, run_pinned|
+  addons_dir = "#{dirs.fetch('forever')}/Interface/AddOns"
+  existing_addons(addons_dir, ['ItemTree'])
+  _, error, status = run_pinned.call(dirs.fetch('forever'), 'ItemTree', 'ItemTree_Missing')
+  assert !status.success?
+  assert error.include?('ItemTree archive does not contain the ItemTree_Missing folder.')
+  assert File.read("#{addons_dir}/ItemTree/old") == 'existing addon'
+  assert !Dir.exist?("#{addons_dir}/ItemTree_Data"), 'nothing must be installed from an incomplete archive'
+  assert Dir["#{addons_dir}/.pinned-*"].empty?
+  puts 'PASS pinned add-on archive missing a folder preserves existing installation'
+end
+
+fixture(games: ['forever']) do |_home, dirs, env, _run, run_pinned|
+  addons_dir = "#{dirs.fetch('forever')}/Interface/AddOns"
+  existing_addons(addons_dir, ITEMTREE_FOLDERS)
+  # Fails the move that puts the last new folder in place.
+  File.write("#{env.fetch('STUB_BIN')}/mv", <<~'SH')
+    #!/bin/bash
+    if [[ ${!#} == "$FAIL_MV_TO" && $2 == */unpacked/* ]]; then exit 1; fi
+    exec /usr/bin/mv "$@"
+  SH
+  File.chmod(0o755, "#{env.fetch('STUB_BIN')}/mv")
+  _, _, status = run_pinned.call(dirs.fetch('forever'), *ITEMTREE_FOLDERS,
+                                 'FAIL_MV_TO' => "#{addons_dir}/ItemTree_Professions")
+  assert !status.success?
+  ITEMTREE_FOLDERS.each do |folder|
+    assert File.read("#{addons_dir}/#{folder}/old") == 'existing addon', "#{folder} must be restored"
+    assert !File.exist?("#{addons_dir}/#{folder}/#{folder}.toc"), "new #{folder} must be removed"
+  end
+  assert Dir["#{addons_dir}/.pinned-*"].empty?
+  puts 'PASS pinned add-on failed replacement restores every previous folder'
 end
 
 fixture do |_home, _dirs, env, run|

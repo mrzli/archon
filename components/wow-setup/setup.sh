@@ -3,15 +3,16 @@
 set -euo pipefail
 
 # Before running this script for the user, mention the pinned add-on limitation:
-# Auctionator, BugGrabber, Forever Loot Sparkles, InteractGlow, and Leatrix
-# Maps use fixed CurseForge CDN URLs; they cannot discover updates themselves.
-# Newer releases require manually updating the version, URL, and SHA-256 in
-# the pins below.
+# Auctionator, BugGrabber, Forever Loot Sparkles, InteractGlow, Leatrix Maps,
+# and ItemTree use fixed CurseForge CDN URLs; they cannot discover updates
+# themselves. Newer releases require manually updating the version, URL, and
+# SHA-256 in the pins below.
 # Check https://www.curseforge.com/wow/addons/auctionator/files,
 # https://www.curseforge.com/wow/addons/bug-grabber/files,
 # https://www.curseforge.com/wow/addons/forever-loot-sparkles/files,
-# https://www.curseforge.com/wow/addons/interactglow/files, and
-# https://www.curseforge.com/wow/addons/leatrix-maps/files for the latest
+# https://www.curseforge.com/wow/addons/interactglow/files,
+# https://www.curseforge.com/wow/addons/leatrix-maps/files, and
+# https://www.curseforge.com/wow/addons/itemtree/files for the latest
 # releases and tell the user whether the pinned versions have been checked.
 
 usage() {
@@ -32,8 +33,8 @@ WoW Forever add-ons:
   ALL THE THINGS, Questie (with QuestieTrace), HandyNotes,
   HandyNotes: WoW Forever, GatherMate2, Deadly Boss Mods with its Forever
   raid and dungeon modules, EllesmereUI, BugSack, TomTom
-  Auctionator, BugGrabber, Forever Loot Sparkles, InteractGlow, and Leatrix
-  Maps (fixed releases; newer versions require a script update)
+  Auctionator, BugGrabber, Forever Loot Sparkles, InteractGlow, Leatrix Maps,
+  and ItemTree (fixed releases; newer versions require a script update)
 
   --retail-dir PATH   Path to the _retail_ directory.
   --forever-dir PATH  Path to the _forever_ directory.
@@ -124,7 +125,7 @@ instawow() {
 component_dir=$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")
 
 # Pinned add-ons that instawow cannot install without a CurseForge key:
-# folder, version, URL, and SHA-256.
+# folder, version, URL, SHA-256, and any further folders the release ships.
 auctionator=(Auctionator 354
   https://edge.forgecdn.net/files/9809/922/Auctionator-354.zip
   67e3d471abc0fc725db5dfc4a72015c69f469e882717b1efe750a26670bbbb22)
@@ -145,6 +146,11 @@ interactglow=(InteractGlow 0.2.1
 leatrix_maps=(Leatrix_Maps 1.60.36
   https://edge.forgecdn.net/files/9744/784/Leatrix_Maps-1.60.36-forever.zip
   a1f277394b965320ab2dee48e10da19e790652328bde8f69272becb50ccddb46)
+# Shows how items connect: crafting, quests, drops, vendors, and disenchants.
+itemtree=(ItemTree v1.3.0
+  https://edge.forgecdn.net/files/9810/572/ItemTree-v1.3.0-forever.zip
+  418175c126ac181db5fe11de0800f34965b0c453a6ad540ff6d5856405531b28
+  ItemTree_Data ItemTree_Professions)
 
 # Prints "saved" or "missing" for instawow's GitHub login. instawow documents
 # no way to check for a saved token, so this relies on the undocumented JSON
@@ -287,6 +293,7 @@ if [[ -n $forever_dir ]]; then
   bash "$component_dir/install-pinned-addon.sh" "$forever_dir" "${forever_loot_sparkles[@]}"
   bash "$component_dir/install-pinned-addon.sh" "$forever_dir" "${interactglow[@]}"
   bash "$component_dir/install-pinned-addon.sh" "$forever_dir" "${leatrix_maps[@]}"
+  bash "$component_dir/install-pinned-addon.sh" "$forever_dir" "${itemtree[@]}"
 fi
 
 printf '\nAdd-ons are ready. Start WoW and check the AddOns menu.\n'

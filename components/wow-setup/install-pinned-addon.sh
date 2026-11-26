@@ -2,10 +2,11 @@
 
 set -euo pipefail
 
-# Installs one add-on from a pinned release archive, replacing its folder.
+# Installs one add-on from a pinned release archive, replacing its folders:
+# FOLDER and any further folders that the release ships with it.
 # Called by setup.sh, which holds the pinned versions, URLs, and checksums.
-if (($# != 5)); then
-  echo 'Usage: install-pinned-addon.sh GAME_DIR FOLDER VERSION URL SHA256' >&2
+if (($# < 5)); then
+  echo 'Usage: install-pinned-addon.sh GAME_DIR FOLDER VERSION URL SHA256 [FOLDER...]' >&2
   exit 2
 fi
 if ((EUID == 0)); then
@@ -17,6 +18,7 @@ folder=$2
 version=$3
 url=$4
 sha256=$5
+folders=("$folder" "${@:6}")
 if [[ ! -f "$game_dir/Wow.exe" ]]; then
   printf 'WoW not found at %s.\n' "$game_dir" >&2
   exit 1
@@ -42,17 +44,37 @@ if ! printf '%s  %s\n' "$sha256" "$stage/download.zip" | sha256sum --check --sta
   exit 1
 fi
 unzip -q "$stage/download.zip" -d "$stage/unpacked"
-if [[ ! -d "$stage/unpacked/$folder" ]]; then
-  printf '%s archive does not contain the %s folder.\n' "$folder" "$folder" >&2
-  exit 1
-fi
-target="$addons_dir/$folder"
-if [[ -e $target || -L $target ]]; then
-  mv -- "$target" "$stage/previous"
-fi
-if ! mv -- "$stage/unpacked/$folder" "$target"; then
-  if [[ -e "$stage/previous" || -L "$stage/previous" ]]; then
-    mv -- "$stage/previous" "$target"
+for name in "${folders[@]}"; do
+  if [[ ! -d "$stage/unpacked/$name" ]]; then
+    printf '%s archive does not contain the %s folder.\n' "$folder" "$name" >&2
+    exit 1
   fi
-  exit 1
-fi
+done
+
+# Moves the current folders aside, then the new ones in. If a move fails, the
+# new folders are removed and the previous ones are put back.
+restore() {
+  for name in "${folders[@]}"; do
+    if [[ -e "$stage/previous/$name" || -L "$stage/previous/$name" ]]; then
+      rm -rf -- "${addons_dir:?}/$name"
+      mv -- "$stage/previous/$name" "$addons_dir/$name"
+    elif [[ -e "$stage/new/$name" ]]; then
+      rm -rf -- "${addons_dir:?}/$name"
+    fi
+  done
+}
+mkdir -- "$stage/previous" "$stage/new"
+for name in "${folders[@]}"; do
+  target="$addons_dir/$name"
+  if [[ -e $target || -L $target ]] && ! mv -- "$target" "$stage/previous/$name"; then
+    restore
+    exit 1
+  fi
+done
+for name in "${folders[@]}"; do
+  if ! mv -- "$stage/unpacked/$name" "$addons_dir/$name"; then
+    restore
+    exit 1
+  fi
+  touch -- "$stage/new/$name"
+done
