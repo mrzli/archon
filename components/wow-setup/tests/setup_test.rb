@@ -383,30 +383,55 @@ fixture(games: ['forever']) do |_home, dirs, _env, _run, run_pinned|
   assert !status.success?
   assert error.include?('ItemTree archive does not contain the ItemTree_Missing folder.')
   assert File.read("#{addons_dir}/ItemTree/old") == 'existing addon'
-  assert !Dir.exist?("#{addons_dir}/ItemTree_Data"), 'nothing must be installed from an incomplete archive'
-  assert Dir["#{addons_dir}/.pinned-*"].empty?
+  assert Dir.children(addons_dir).sort == %w[ItemTree Personal], 'nothing must be installed or left staged'
   puts 'PASS pinned add-on archive missing a folder preserves existing installation'
 end
 
-fixture(games: ['forever']) do |_home, dirs, env, _run, run_pinned|
-  addons_dir = "#{dirs.fetch('forever')}/Interface/AddOns"
-  existing_addons(addons_dir, ITEMTREE_FOLDERS)
-  # Fails the move that puts the last new folder in place.
-  File.write("#{env.fetch('STUB_BIN')}/mv", <<~'SH')
-    #!/bin/bash
-    if [[ ${!#} == "$FAIL_MV_TO" && $2 == */unpacked/* ]]; then exit 1; fi
-    exec /usr/bin/mv "$@"
-  SH
-  File.chmod(0o755, "#{env.fetch('STUB_BIN')}/mv")
-  _, _, status = run_pinned.call(dirs.fetch('forever'), *ITEMTREE_FOLDERS,
-                                 'FAIL_MV_TO' => "#{addons_dir}/ItemTree_Professions")
-  assert !status.success?
-  ITEMTREE_FOLDERS.each do |folder|
-    assert File.read("#{addons_dir}/#{folder}/old") == 'existing addon', "#{folder} must be restored"
-    assert !File.exist?("#{addons_dir}/#{folder}/#{folder}.toc"), "new #{folder} must be removed"
+# Each case: the folders that exist beforehand, the moves that fail as
+# "SOURCE -> DESTINATION" glob patterns, and the previous folders that cannot
+# be put back and must stay in the kept stage.
+[
+  ['a failed move into place', ITEMTREE_FOLDERS,
+   ['*/unpacked/ItemTree_Professions -> */AddOns/ItemTree_Professions'], []],
+  ['a failed move into place without previous copies', ['ItemTree'],
+   ['*/unpacked/ItemTree_Professions -> */AddOns/ItemTree_Professions'], []],
+  ['a failed move aside', ITEMTREE_FOLDERS, ['*/AddOns/ItemTree_Data -> */previous/ItemTree_Data'], []],
+  ['a failed restore', ITEMTREE_FOLDERS,
+   ['*/unpacked/ItemTree_Professions -> */AddOns/ItemTree_Professions', '*/previous/ItemTree -> */AddOns/ItemTree'],
+   ['ItemTree']]
+].each do |label, existing, failing_moves, kept|
+  fixture(games: ['forever']) do |_home, dirs, env, _run, run_pinned|
+    addons_dir = "#{dirs.fetch('forever')}/Interface/AddOns"
+    existing_addons(addons_dir, existing)
+    File.write("#{env.fetch('STUB_BIN')}/mv", <<~'SH')
+      #!/bin/bash
+      while IFS= read -r pattern; do
+        # shellcheck disable=SC2053
+        if [[ "$2 -> ${!#}" == $pattern ]]; then exit 1; fi
+      done <<<"$FAIL_MV"
+      exec /usr/bin/mv "$@"
+    SH
+    File.chmod(0o755, "#{env.fetch('STUB_BIN')}/mv")
+    _, error, status = run_pinned.call(dirs.fetch('forever'), *ITEMTREE_FOLDERS, 'FAIL_MV' => failing_moves.join("\n"))
+    assert !status.success?
+    stages = Dir["#{addons_dir}/.pinned-*"]
+    (existing - kept).each do |folder|
+      assert File.read("#{addons_dir}/#{folder}/old") == 'existing addon', "#{label}: #{folder} must be restored"
+    end
+    expected = existing - kept + ['Personal'] + stages.map { |stage| File.basename(stage) }
+    assert Dir.children(addons_dir).sort == expected.sort, "#{label}: new folders must be removed"
+    if kept.empty?
+      assert stages.empty?, "#{label}: the stage must be removed"
+    else
+      assert stages.size == 1 && error.include?("the rest are in #{stages.first}/previous"),
+             "#{label}: the stage must be kept"
+      kept.each do |folder|
+        assert File.read("#{stages.first}/previous/#{folder}/old") == 'existing addon',
+               "#{label}: #{folder} must be kept"
+      end
+    end
   end
-  assert Dir["#{addons_dir}/.pinned-*"].empty?
-  puts 'PASS pinned add-on failed replacement restores every previous folder'
+  puts "PASS pinned add-on #{label} restores every previous folder"
 end
 
 fixture do |_home, _dirs, env, run|

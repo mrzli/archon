@@ -52,16 +52,22 @@ for name in "${folders[@]}"; do
 done
 
 # Moves the current folders aside, then the new ones in. If a move fails, the
-# new folders are removed and the previous ones are put back.
+# new folders are removed and the previous ones are put back. A folder that
+# cannot be put back stays in the stage folder, which is then kept.
 restore() {
+  local failed=0
   for name in "${folders[@]}"; do
     if [[ -e "$stage/previous/$name" || -L "$stage/previous/$name" ]]; then
-      rm -rf -- "${addons_dir:?}/$name"
-      mv -- "$stage/previous/$name" "$addons_dir/$name"
+      { rm -rf -- "${addons_dir:?}/$name" && mv -- "$stage/previous/$name" "$addons_dir/$name"; } || failed=1
     elif [[ -e "$stage/new/$name" ]]; then
-      rm -rf -- "${addons_dir:?}/$name"
+      rm -rf -- "${addons_dir:?}/$name" || failed=1
     fi
   done
+  if ((failed)); then
+    trap - EXIT
+    printf 'Could not put back every previous %s folder; the rest are in %s.\n' \
+      "$folder" "$stage/previous" >&2
+  fi
 }
 mkdir -- "$stage/previous" "$stage/new"
 for name in "${folders[@]}"; do
