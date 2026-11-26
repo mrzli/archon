@@ -59,8 +59,9 @@ restore() {
   for name in "${folders[@]}"; do
     if [[ -e "$stage/previous/$name" || -L "$stage/previous/$name" ]]; then
       { rm -rf -- "${addons_dir:?}/$name" && mv -- "$stage/previous/$name" "$addons_dir/$name"; } || failed=1
-    elif [[ -e "$stage/new/$name" ]]; then
-      rm -rf -- "${addons_dir:?}/$name" || failed=1
+    elif [[ -e "$stage/new/$name" ]] && ! rm -rf -- "${addons_dir:?}/$name"; then
+      printf 'Could not remove the new %s folder; delete %s by hand.\n' \
+        "$name" "$addons_dir/$name" >&2
     fi
   done
   if ((failed)); then
