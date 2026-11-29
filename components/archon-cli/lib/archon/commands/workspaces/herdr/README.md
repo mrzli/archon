@@ -18,8 +18,9 @@ separate workspaces. Workspace IDs are remembered in
 so later starts reuse the same workspaces. A workspace you renamed gets its
 folder name back.
 
-While the `archon` session is running, the checklist pre-checks the projects
-that have a workspace now. Otherwise it pre-checks the remembered selection.
+While the `archon` session has Archon workspaces, the checklist pre-checks the
+projects that have a workspace now. Otherwise it pre-checks the remembered
+selection.
 On Enter, start launches the session when needed, opens newly checked
 projects, and closes unchecked ones. Workspaces that Archon did not create are
 not shown and are never closed. Escape or Ctrl+C in the checklist cancels.
@@ -27,8 +28,10 @@ not shown and are never closed. Escape or Ctrl+C in the checklist cancels.
 Before closing anything, start lists the projects it will close and asks
 `[y/N]`. Answering anything else closes and opens nothing. Opening alone needs
 no confirmation. When start launches a session that restores saved workspaces,
-the unchecked ones among them are closed after the same confirmation. The
-resulting projects are saved, so restart brings back the same set.
+the unchecked ones among them are closed after the same confirmation, and
+declining it stops the session again. The checked projects are saved before
+anything opens, so restart brings back the same set and retries a project that
+failed to open. A project whose workspace fails to close stays saved.
 
 An open workspace whose project folder no longer exists is listed pre-checked
 and marked `(missing)`. Unchecking it closes it, with the same confirmation.

@@ -327,6 +327,27 @@ test('tmux start pre-checks the saved selection and creates the sessions when no
   end
 end
 
+test('tmux start pre-checks the saved selection while the server runs without managed sessions') do
+  tmux_sync_fixture do |_, projects, context, selection_path|
+    a, b, c = projects
+    FileUtils.rm_rf([File.join(ENV['TMW_TMUX_STATE'], 'sessions/a'), File.join(ENV['TMW_TMUX_STATE'], 'sessions/b')])
+    shown = []
+    equal 0, Tmux.run_workspaces_tmux(['start'], **context, picker: recording_picker([a, c], shown), confirm: no_confirmation)
+    equal [[a, b]], shown
+    equal %w[a c unmanaged], tmux_sessions
+    equal [a, c], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
+  end
+end
+
+test('tmux start with nothing checked and no server running neither attaches nor fails') do
+  tmux_sync_fixture do |_, _, context, selection_path|
+    FileUtils.rm_rf(File.join(ENV['TMW_TMUX_STATE'], 'sessions'))
+    run = ->(*) { raise 'must not run tmux' }
+    equal 0, Tmux.run_workspaces_tmux(['start'], **context.merge(tty: true), run: run, picker: recording_picker([], []), confirm: no_confirmation)
+    equal [], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
+  end
+end
+
 test('tmux start attaches after syncing outside tmux, to the first checked project, and not after a failure') do
   tmux_sync_fixture do |_, projects, context, _|
     _, b, c = projects
@@ -370,7 +391,7 @@ test('tmux start reports a failed close, keeps that project and continues') do
   end
 end
 
-test('tmux start reports a project whose session name is taken, opens and closes the rest, and saves the result') do
+test('tmux start reports a project whose session name is taken, opens and closes the rest, and keeps it saved') do
   tmux_sync_fixture do |_, projects, context, selection_path|
     _, b, c = projects
     # An unmanaged session holds the name that project c needs.
@@ -382,7 +403,7 @@ test('tmux start reports a project whose session name is taken, opens and closes
     assert error.include?('cloned/c') && error.include?('not managed by Archon'), error
     equal %w[b c unmanaged], tmux_sessions
     assert !File.exist?(File.join(ENV['TMW_TMUX_STATE'], 'sessions/c/managed')), 'start took over the unmanaged session'
-    equal [b], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
+    equal [b, c], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
   end
 end
 
@@ -438,7 +459,7 @@ test('tmux start lists an open project whose folder is gone as missing, keeps it
     equal [a, b], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
     asked = []
     equal 0, Tmux.run_workspaces_tmux(['start'], **context, picker: listing_picker([b], shown), confirm: ->(labels) { asked << labels; true })
-    equal [['cloned/a']], asked
+    equal [['cloned/a (missing)']], asked
     equal %w[b unmanaged], tmux_sessions
     equal [b], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
     equal 0, Tmux.run_workspaces_tmux(['start'], **context, picker: listing_picker([b], shown), confirm: no_confirmation)

@@ -24,8 +24,9 @@ are never closed. Escape or Ctrl+C in the checklist cancels.
 
 Before closing anything, start lists the projects it will close and asks
 `[y/N]`. Answering anything else closes and opens nothing. Opening alone needs
-no confirmation. The resulting projects are saved, so restart brings back the
-same set.
+no confirmation. The checked projects are saved before anything opens, so
+restart brings back the same set and retries a project that failed to open. A
+project whose session fails to close stays saved.
 
 An open session whose project folder no longer exists is listed pre-checked
 and marked `(missing)`. Unchecking it closes it, with the same confirmation.

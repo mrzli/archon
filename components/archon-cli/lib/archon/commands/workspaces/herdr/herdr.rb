@@ -128,7 +128,12 @@ module Archon
           end
         },
         definitions: method(:project_definitions),
-        launch: -> { ensure_server(capture, state_directory, start_server) },
+        # Launching the session restores its saved workspaces.
+        prepare: lambda {
+          ensure_server(capture, state_directory, start_server)
+          true
+        },
+        stop_launched: -> { stop_session(capture) },
         create_backend: -> { create_herdr(state_path: state_path, capture: capture, run: run, ai: ai) },
         close_project: ->(entry) { close_workspace(entry, request, state_path) },
         hosts_caller: ->(entry) { !caller_workspace_id.nil? && entry.fetch(:workspace_id) == caller_workspace_id }

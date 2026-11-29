@@ -41,7 +41,7 @@ module Archon
       ensure
         Workspaces.mark_restart(marker, started_at: restart_started, finished: true) if action == 'restart'
       end
-      return status if status != 0 || definitions.nil? || inside_herdr || !tty
+      return status if status != 0 || definitions.to_a.empty? || inside_herdr || !tty
       loop do
         backend = create_herdr(state_path: state_path, capture: capture, run: run, ai: parsed[:ai])
         attached_at = Time.now.to_f

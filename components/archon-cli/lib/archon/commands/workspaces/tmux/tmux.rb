@@ -55,7 +55,11 @@ module Archon
           end
         },
         definitions: method(:project_definitions),
-        launch: -> { wait_for_server_exit(capture) },
+        # tmux starts its server with the first session, so nothing is launched here.
+        prepare: lambda {
+          wait_for_server_exit(capture)
+          false
+        },
         create_backend: -> { create_tmux(run: run, capture: capture, ai: ai) },
         close_project: ->(entry) { run.call('tmux', ['kill-session', '-t', "=#{entry.fetch(:session)}"]) == 0 },
         hosts_caller: lambda { |entry|

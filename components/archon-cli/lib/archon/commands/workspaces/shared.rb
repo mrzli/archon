@@ -87,46 +87,61 @@ module Archon
     end
 
     # Makes the open projects match a fresh checklist: launches the backend when needed,
-    # starts the checked projects, closes unchecked ones after confirmation, and saves
-    # the open set. Returns the status and, when the checklist was accepted, the
-    # definitions of the checked projects, which the caller attaches to.
+    # starts the checked projects, and closes unchecked ones after confirmation. The
+    # accepted selection is saved before anything opens, so restart retries a project
+    # that fails to open; a project whose close fails stays in it. Returns the status
+    # and, when the checklist was accepted, the definitions of the checked projects,
+    # which the caller attaches to.
     def sync_projects(backend_name, home:, state_home:, picker:, confirm:, backend:)
       state_path = WorkspaceProjects.selection_path(backend_name, home: home, state_home: state_home)
+      previous = WorkspaceProjects.load_selection(state_path).fetch('projects')
       open = backend.fetch(:open_projects).call
-      choice = choose_sync(open, saved: WorkspaceProjects.load_selection(state_path).fetch('projects'),
-                                 home: home, picker: picker)
+      choice = choose_sync(open, saved: previous, home: home, picker: picker)
       return { status: choice.fetch(:status) } if choice.key?(:status)
       projects, wanted, closing = choice.values_at(:projects, :wanted, :closing)
       # Building the definitions first rejects conflicting names before anything changes.
       definitions = backend.fetch(:definitions).call(wanted)
-      running = !open.nil?
-      unless running || wanted.empty?
-        # Launching restores what the backend saved, so the unchecked ones close like any open project.
-        backend.fetch(:launch).call
-        closing = (backend.fetch(:open_projects).call || []).reject { |entry| wanted.include?(entry.fetch(:directory)) }
+      accepted = projects.select { |project| wanted.include?(project) }
+      if open.nil?
+        # Saving first keeps the choice for restart when the launch fails.
+        save_selection_projects(state_path, accepted)
+        # prepare says whether it launched a session. A launched session restores what the
+        # backend saved, so its unchecked projects close like any open ones.
+        if !wanted.empty? && backend.fetch(:prepare).call
+          closing = (backend.fetch(:open_projects).call || []).reject { |entry| wanted.include?(entry.fetch(:directory)) }
+          unless closing.empty? || confirm.call(closing_labels(closing, home))
+            backend.fetch(:stop_launched).call
+            save_selection_projects(state_path, previous)
+            puts 'Cancelled. Stopped the session that this start launched; nothing else was changed.'
+            return { status: 0 }
+          end
+        end
+      else
+        return { status: 0 } unless confirm_close(closing, confirm: confirm, home: home)
+        save_selection_projects(state_path, accepted)
       end
-      return { status: 0 } unless confirm_close(closing, confirm: confirm, home: home)
       puts 'No projects selected.' if wanted.empty?
       # Starting an open project again is safe: the backend repairs what it can, such as a stopped tool.
       starting = definitions.select { |definition| File.directory?(definition[:directory]) }
       status = starting.empty? ? 0 : start_checked_projects(starting, backend, home)
-      # Closing the project that runs this command ends this process, so it comes after saving.
+      # Closing the project that runs this command ends this process, so it comes last.
       caller_entry = closing.find { |entry| backend.fetch(:hosts_caller).call(entry) }
-      (closing - [caller_entry]).each { |entry| status = 1 unless close_project(entry, backend, home) }
-      save_open_projects(state_path, projects, backend, closing: [caller_entry].compact)
+      kept = (closing - [caller_entry]).reject { |entry| close_project(entry, backend, home) }
+      status = 1 unless kept.empty?
+      save_kept_projects(state_path, projects, accepted, kept)
       if caller_entry
         puts "Closing #{project_label(caller_entry.fetch(:directory), home)} last, because this command may run in it."
         $stdout.flush
         unless close_project(caller_entry, backend, home)
           status = 1
-          save_open_projects(state_path, projects, backend, closing: [])
+          save_kept_projects(state_path, projects, accepted, kept + [caller_entry])
         end
       end
       { status: status, definitions: definitions }
     end
 
     # Shows the checklist with the open projects pre-checked, or the saved selection when
-    # nothing is running. open lists entries with a :directory, or is nil when nothing is
+    # none is open. open lists entries with a :directory, or is nil when nothing is
     # running. Returns the status when nothing is to change, otherwise the listed
     # projects, the checked ones, the open directories, and the entries to close.
     def choose_sync(open, saved:, home:, picker:)
@@ -136,7 +151,7 @@ module Archon
       missing = (open_directories - discovered).uniq
       projects = (discovered + missing).sort_by { |path| path.split(File::SEPARATOR) }
       return { status: 0 } if no_projects?(projects)
-      selection = picker.call(projects, { 'projects' => open ? open_directories : saved }, home: home, missing: missing)
+      selection = picker.call(projects, { 'projects' => open_directories.empty? ? saved : open_directories }, home: home, missing: missing)
       unless selection
         puts 'Cancelled.'
         return { status: 0 }
@@ -148,9 +163,18 @@ module Archon
 
     # Asks before closing anything; declining changes nothing.
     def confirm_close(closing, confirm:, home:)
-      return true if closing.empty? || confirm.call(closing.map { |entry| project_label(entry.fetch(:directory), home) })
+      return true if closing.empty? || confirm.call(closing_labels(closing, home))
       puts 'Cancelled. Nothing was changed.'
       false
+    end
+
+    # Marks projects whose folders are gone, as the checklist does.
+    def closing_labels(closing, home)
+      closing.map do |entry|
+        directory = entry.fetch(:directory)
+        label = project_label(directory, home)
+        File.directory?(directory) ? label : "#{label} (missing)"
+      end
     end
 
     # Starts each checked project, reporting one that cannot start, such as one whose name another session holds, and continuing.
@@ -178,10 +202,11 @@ module Archon
       end
     end
 
-    def save_open_projects(state_path, projects, backend, closing:)
-      closing_directories = closing.map { |entry| entry.fetch(:directory) }
-      remaining = (backend.fetch(:open_projects).call || []).map { |entry| entry.fetch(:directory) } - closing_directories
-      save_selection_projects(state_path, projects.select { |project| remaining.include?(project) })
+    # Adds the projects whose close failed back to the accepted selection, because they stay open.
+    def save_kept_projects(state_path, projects, accepted, kept)
+      return if kept.empty?
+      directories = kept.map { |entry| entry.fetch(:directory) }
+      save_selection_projects(state_path, projects.select { |project| accepted.include?(project) || directories.include?(project) })
     end
 
     def save_selection_projects(state_path, projects)
