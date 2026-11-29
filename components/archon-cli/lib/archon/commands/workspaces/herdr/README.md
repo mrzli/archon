@@ -48,7 +48,9 @@ did not create are not shown and are never closed.
 An open workspace whose project folder no longer exists is listed pre-checked
 and marked `(missing)`. Unchecking it closes it, with the same confirmation.
 Leaving it checked keeps it open as it is, and it stays in the saved projects
-while it is open. Edit never creates a workspace for a missing folder.
+while it is open. Edit never creates a workspace for a missing folder. A
+workspace you renamed is not listed once its folder is gone, because Archon can
+no longer tell it from one it did not create.
 
 When the `archon` session is not running, edit changes nothing, says so, and
 exits with status 1. Use start to launch it. If a project fails, edit reports

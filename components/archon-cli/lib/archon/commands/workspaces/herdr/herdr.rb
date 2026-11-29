@@ -117,7 +117,8 @@ module Archon
         resource_label: 'Herdr workspace',
         open_projects: lambda {
           next nil unless session_running?(capture) && !shutting_down?(capture)
-          labels = request.call(%w[workspace list]).fetch('workspaces').to_h { |workspace| workspace.values_at('workspace_id', 'label') }
+          labels = request.call(%w[workspace list]).fetch('workspaces')
+                          .to_h { |workspace| workspace.values_at('workspace_id', 'label') }
           saved_workspace_ids(WorkspaceProjects.load_selection(state_path), state_path).filter_map do |directory, id|
             next unless labels.key?(id)
             # A remembered ID for a deleted folder may now belong to a workspace that Archon did
