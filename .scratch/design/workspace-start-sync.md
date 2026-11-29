@@ -1,7 +1,7 @@
 # Workspace start that adds and closes projects
 
-Status: agreed. A first version with a separate `edit` action is built on the
-`workspace-edit` branch; it is being folded into `start`.
+Status: agreed and built on the `workspace-edit` branch. The real-window VS
+Code check is still to run before merging.
 
 ## Problem
 
@@ -15,8 +15,9 @@ group each time.
 `start` makes what is open match the checklist, on every backend. There is no
 separate `edit` action.
 
-- Checklist: when workspaces are running, it pre-checks the projects that are
-  actually open. Otherwise it pre-checks the saved selection.
+- Checklist: when Archon workspaces are open, it pre-checks the projects that
+  are actually open. Otherwise, including a running server with none of
+  Archon's workspaces, it pre-checks the saved selection.
 - Open managed workspaces whose project folder is gone are listed pre-checked
   as "(missing)". Unchecking one closes it. They are never created or
   reopened.
@@ -26,7 +27,15 @@ separate `edit` action.
 - Before closing anything, it lists the projects it will close and asks for
   confirmation. Only `y` or `yes` accepts. Declining closes nothing and opens
   nothing. Opening alone needs no confirmation.
-- It saves the resulting selection, so `restart` brings back the same set.
+- After confirmation and before opening anything, it saves the accepted
+  selection (checked projects minus confirmed closes), so `restart` retries a
+  project whose open failed. A project whose close fails stays saved. Missing
+  projects stay saved only while open.
+- When the Herdr session was not running, Herdr restores its saved workspaces
+  on launch, and unchecked restored ones are confirmed for closing after the
+  launch. Declining then restores the previous selection and stops the
+  session this start launched, so nothing changes.
+- With nothing checked, it opens nothing and does not attach.
 - Outside Herdr or tmux it attaches afterwards, as before. Inside, the current
   view is preserved. When it runs inside a workspace it closes, that one closes
   last, after saving.

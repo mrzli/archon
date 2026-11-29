@@ -1,6 +1,7 @@
 # Workspace edit delivery queue
 
-Design: [workspace-start-sync.md](../design/workspace-start-sync.md). User branch:
+Design (the separate `edit` action of items 1 and 2 was folded into `start`
+by item 4): [workspace-start-sync.md](../design/workspace-start-sync.md). User branch:
 `workspace-edit`.
 
 ## 1. `edit` for Herdr and tmux
@@ -76,4 +77,9 @@ Design: [workspace-start-sync.md](../design/workspace-start-sync.md). User branc
 - Footprint: `components/archon-cli/lib/archon/commands/workspaces/` and its
   READMEs, `components/archon-cli/tests/`.
 - Depends on: 1, 2.
-- Status: in progress, started 19:58.
+- Status: integrated.
+- Commits: ce7dd76, 6dc74df, 807687e.
+- Times: started 19:58, integrated 20:26; implementer 14 min 16 s, fixer 13 min 23 s.
+- Measurements: Sonnet implementer, no restarts; review 1 blocking, 1 major,
+  3 minor, 2 nits; fixed on Opus in one round, its review found 3 minor and
+  1 nit, fixed in one round; implementer's first checks passed.
