@@ -110,7 +110,8 @@ module Archon
     end
 
     # Edit works on workspaces whose remembered IDs the running session still lists.
-    def edit_herdr(state_path:, capture:, run:, ai:)
+    # caller_workspace_id is the Herdr workspace that runs edit, if any.
+    def edit_herdr(state_path:, capture:, run:, ai:, caller_workspace_id:)
       request = session_request(capture)
       {
         resource_label: 'Herdr workspace',
@@ -123,21 +124,30 @@ module Archon
         },
         definitions: method(:project_definitions),
         create_backend: -> { create_herdr(state_path: state_path, capture: capture, run: run, ai: ai) },
-        close_project: ->(entry) { close_workspace(entry, request, state_path) }
+        close_project: ->(entry) { close_workspace(entry, request, state_path) },
+        hosts_caller: ->(entry) { !caller_workspace_id.nil? && entry.fetch(:workspace_id) == caller_workspace_id }
       }
     end
 
+    # Forgets the workspace before closing it, because closing the workspace that runs
+    # this command ends this process, and remembers it again if the close fails.
     def close_workspace(entry, request, state_path)
+      directory, id = entry.values_at(:directory, :workspace_id)
+      update_workspace_ids(state_path) { |ids| ids.reject { |saved, _| saved == directory } }
       begin
-        request.call(['workspace', 'close', entry.fetch(:workspace_id)])
+        request.call(['workspace', 'close', id])
       rescue StandardError => error
         warn error.message
+        update_workspace_ids(state_path) { |ids| ids.merge(directory => id) }
         return false
       end
-      selection = WorkspaceProjects.load_selection(state_path)
-      ids = saved_workspace_ids(selection, state_path).reject { |directory, _| directory == entry.fetch(:directory) }
-      WorkspaceProjects.save_selection(state_path, selection.merge('workspace_ids' => ids))
       true
+    end
+
+    def update_workspace_ids(state_path)
+      selection = WorkspaceProjects.load_selection(state_path)
+      ids = yield saved_workspace_ids(selection, state_path)
+      WorkspaceProjects.save_selection(state_path, selection.merge('workspace_ids' => ids))
     end
 
     def create_herdr(state_path:, capture:, run:, ai:)

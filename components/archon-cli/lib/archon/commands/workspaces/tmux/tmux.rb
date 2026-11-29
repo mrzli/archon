@@ -37,8 +37,10 @@ module Archon
       }
     end
 
-    # Edit works on the sessions Archon tagged, whatever their names.
-    def edit_tmux(run:, capture:, ai:)
+    # Edit works on the sessions Archon tagged, whatever their names. caller_pane is
+    # the tmux pane that runs edit, if any.
+    def edit_tmux(run:, capture:, ai:, caller_pane:)
+      caller_session = nil
       {
         resource_label: 'tmux session',
         open_projects: lambda {
@@ -54,7 +56,12 @@ module Archon
         },
         definitions: method(:project_definitions),
         create_backend: -> { create_tmux(run: run, capture: capture, ai: ai) },
-        close_project: ->(entry) { run.call('tmux', ['kill-session', '-t', "=#{entry.fetch(:session)}"]) == 0 }
+        close_project: ->(entry) { run.call('tmux', ['kill-session', '-t', "=#{entry.fetch(:session)}"]) == 0 },
+        hosts_caller: lambda { |entry|
+          next false unless caller_pane
+          caller_session ||= capture.call('tmux', ['display-message', '-p', '-t', caller_pane, '#{session_name}'])
+          caller_session[:status] == 0 && caller_session[:output] == entry.fetch(:session)
+        }
       }
     end
 

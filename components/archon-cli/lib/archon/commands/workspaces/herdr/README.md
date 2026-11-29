@@ -48,6 +48,8 @@ did not create are not shown and are never closed.
 When the `archon` session is not running, edit changes nothing, says so, and
 exits with status 1. Use start to launch it. If a project fails, edit reports
 it, continues with the others, and exits with status 1.
+When edit runs inside a workspace that it closes, it saves the result first and
+closes that workspace last, which also ends edit.
 
 ## Stop
 

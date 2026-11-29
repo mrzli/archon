@@ -17,7 +17,8 @@ module Archon
       return stop_detached.call(arguments, state_directory) if %w[kill restart stop].include?(action) && inside_herdr
       return kill_all_sessions(capture, state_path: state_path) if action == 'kill'
       if action == 'edit'
-        backend = edit_herdr(state_path: state_path, capture: capture, run: run, ai: parsed[:ai])
+        backend = edit_herdr(state_path: state_path, capture: capture, run: run, ai: parsed[:ai],
+                             caller_workspace_id: inside_herdr ? environment['HERDR_WORKSPACE_ID'] : nil)
         return Workspaces.edit_projects('herdr', home: home, state_home: state_home, picker: picker, confirm: confirm, backend: backend)
       end
       marker = Workspaces.restart_marker(state_directory, 'herdr')

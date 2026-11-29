@@ -549,3 +549,50 @@ test('Herdr edit requires an interactive terminal and rejects invalid options') 
     equal %w[a b unmanaged], herdr_labels(path)
   end
 end
+
+def herdr_inside_workspace(context, workspace_id)
+  context.merge(environment: { 'HERDR_ENV' => '1', 'HERDR_WORKSPACE_ID' => workspace_id })
+end
+
+test('Herdr edit run from a workspace it closes saves the result before closing that workspace last') do
+  herdr_edit_fixture do |_, path, projects, context, selection_path|
+    ids = Archon::WorkspaceProjects.load_selection(selection_path)['workspace_ids']
+    real = Archon::Workspaces.method(:capture_command)
+    closes = []
+    capture_command = lambda do |command, arguments|
+      if arguments[2, 2] == %w[workspace close]
+        saved = Archon::WorkspaceProjects.load_selection(selection_path)
+        closes << [arguments.last, saved['projects'], saved['workspace_ids']]
+      end
+      real.call(command, arguments)
+    end
+    _, output, = capture do
+      equal 0, Herdr.run_workspaces_herdr(['edit'], **herdr_inside_workspace(context, ids.fetch(projects[0])), capture: capture_command,
+                                          picker: recording_picker([], []), confirm: ->(_) { true })
+    end
+    equal [ids.fetch(projects[1]), ids.fetch(projects[0])], closes.map(&:first)
+    equal [[], {}], closes.last.drop(1)
+    assert output.include?('Closing cloned/a, which runs this command.'), output
+    equal ['unmanaged'], herdr_labels(path)
+  end
+end
+
+test('Herdr edit keeps the calling workspace saved when closing it fails') do
+  herdr_edit_fixture do |_, path, projects, context, selection_path|
+    ids = Archon::WorkspaceProjects.load_selection(selection_path)['workspace_ids']
+    real = Archon::Workspaces.method(:capture_command)
+    capture_command = lambda do |command, arguments|
+      next { status: 1, output: 'close refused' } if arguments.drop(2) == ['workspace', 'close', ids.fetch(projects[0])]
+      real.call(command, arguments)
+    end
+    status, = capture do
+      Herdr.run_workspaces_herdr(['edit'], **herdr_inside_workspace(context, ids.fetch(projects[0])), capture: capture_command,
+                                 picker: recording_picker([], []), confirm: ->(_) { true })
+    end
+    equal 1, status
+    equal %w[a unmanaged], herdr_labels(path)
+    saved = Archon::WorkspaceProjects.load_selection(selection_path)
+    equal [projects[0]], saved['projects']
+    equal({ projects[0] => ids.fetch(projects[0]) }, saved['workspace_ids'])
+  end
+end

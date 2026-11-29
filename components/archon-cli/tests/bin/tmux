@@ -140,6 +140,15 @@ case "$command" in
       cat "$sessions_dir/$session/$option_file"
     fi
     ;;
+  display-message)
+    # Tests map a pane ID to its session with a file under panes/.
+    [ "${1:-}" = -p ] && [ "${2:-}" = -t ] || exit 1
+    if [ ! -f "$state_dir/panes/${3:-}" ]; then
+      echo "can't find pane: ${3:-}" >&2
+      exit 1
+    fi
+    cat "$state_dir/panes/$3"
+    ;;
   kill-server)
     rm -rf -- "$sessions_dir"
     ;;

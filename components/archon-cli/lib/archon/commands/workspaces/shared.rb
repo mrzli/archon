@@ -126,19 +126,18 @@ module Archon
         return 0
       end
       status = opening.empty? ? 0 : open_edited_projects(opening, backend, home)
-      closing.each do |entry|
-        label = project_label(entry.fetch(:directory), home)
-        if backend.fetch(:close_project).call(entry)
-          puts "Closed #{label}"
-        else
-          warn "Failed to close #{backend.fetch(:resource_label)}: #{label}"
-          status = 1
-        end
-      end
-      remaining = backend.fetch(:open_projects).call&.map { |entry| entry.fetch(:directory) } || []
+      # Closing the project that runs this command ends this process, so it comes after saving.
+      last, first = closing.partition { |entry| backend.fetch(:hosts_caller).call(entry) }
+      first.each { |entry| status = 1 unless close_edited_project(entry, backend, home) }
       state_path = WorkspaceProjects.selection_path(backend_name, home: home, state_home: state_home)
-      WorkspaceProjects.save_selection(state_path, WorkspaceProjects.load_selection(state_path)
-        .merge('projects' => projects.select { |project| remaining.include?(project) }))
+      save_open_projects(state_path, projects, backend, closing: last)
+      last.each do |entry|
+        puts "Closing #{project_label(entry.fetch(:directory), home)}, which runs this command."
+        $stdout.flush
+        next if close_edited_project(entry, backend, home)
+        status = 1
+        save_open_projects(state_path, projects, backend, closing: [])
+      end
       status
     end
 
@@ -154,6 +153,24 @@ module Archon
     rescue StandardError => error
       warn "Failed to start #{backend.fetch(:resource_label)}s: #{error.message}"
       1
+    end
+
+    def close_edited_project(entry, backend, home)
+      label = project_label(entry.fetch(:directory), home)
+      if backend.fetch(:close_project).call(entry)
+        puts "Closed #{label}"
+        true
+      else
+        warn "Failed to close #{backend.fetch(:resource_label)}: #{label}"
+        false
+      end
+    end
+
+    def save_open_projects(state_path, projects, backend, closing:)
+      closing_directories = closing.map { |entry| entry.fetch(:directory) }
+      remaining = (backend.fetch(:open_projects).call || []).map { |entry| entry.fetch(:directory) } - closing_directories
+      WorkspaceProjects.save_selection(state_path, WorkspaceProjects.load_selection(state_path)
+        .merge('projects' => projects.select { |project| remaining.include?(project) }))
     end
 
     def project_label(directory, home)

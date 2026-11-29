@@ -355,6 +355,47 @@ test('tmux edit reports a project whose session name is taken, opens and closes 
   end
 end
 
+def tmux_inside_session(context, session)
+  FileUtils.mkdir_p(File.join(ENV['TMW_TMUX_STATE'], 'panes'))
+  File.write(File.join(ENV['TMW_TMUX_STATE'], 'panes', '%1'), session)
+  context.merge(environment: { 'TMUX' => '/tmp/fake,1,0', 'TMUX_PANE' => '%1' })
+end
+
+test('tmux edit run from a session it closes saves the result before closing that session last') do
+  tmux_edit_fixture do |_, _, context, selection_path|
+    real = Archon::Workspaces.method(:run_command)
+    kills = []
+    run = lambda do |command, arguments, **options|
+      if arguments.first == 'kill-session'
+        kills << [arguments.last, Archon::WorkspaceProjects.load_selection(selection_path)['projects']]
+      end
+      real.call(command, arguments, **options)
+    end
+    _, output, = capture do
+      equal 0, Tmux.run_workspaces_tmux(['edit'], **tmux_inside_session(context, 'a'), run: run,
+                                        picker: recording_picker([], []), confirm: ->(_) { true })
+    end
+    equal ['=b', '=a'], kills.map(&:first)
+    equal [], kills.last.last
+    assert output.include?('Closing cloned/a, which runs this command.'), output
+    equal %w[unmanaged], tmux_sessions
+  end
+end
+
+test('tmux edit keeps the calling session saved when closing it fails') do
+  tmux_edit_fixture do |_, projects, context, selection_path|
+    real = Archon::Workspaces.method(:run_command)
+    run = ->(command, arguments, **options) { arguments == %w[kill-session -t =a] ? 1 : real.call(command, arguments, **options) }
+    status, = capture do
+      Tmux.run_workspaces_tmux(['edit'], **tmux_inside_session(context, 'a'), run: run,
+                               picker: recording_picker([], []), confirm: ->(_) { true })
+    end
+    equal 1, status
+    equal %w[a unmanaged], tmux_sessions
+    equal [projects.first], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
+  end
+end
+
 test('closing confirmation lists the projects and accepts only an explicit yes') do
   { "y\n" => true, "YES\n" => true, "\n" => false, "n\n" => false, '' => false }.each do |answer, expected|
     output = StringIO.new

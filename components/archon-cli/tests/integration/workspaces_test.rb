@@ -105,3 +105,35 @@ test('real tmux edit closes only the unchecked session and leaves other and unma
     end
   end
 end
+
+test('real tmux edit run from a session it closes saves the result and closes that session last') do
+  fixture do |fixture|
+    socket_dir = File.join(fixture[:root], 'tmux')
+    FileUtils.mkdir_p(socket_dir, mode: 0o700)
+    write_executable(File.join(fixture[:bin], 'tmux'), "#!/bin/sh\nexec /usr/bin/tmux -f /dev/null \"$@\"\n")
+    write_executable(File.join(fixture[:bin], 'claude'), "#!/bin/sh\nexec sleep 60\n")
+    %w[cloned/one cloned/two].each { |relative| workspace_directory(fixture, relative) }
+    environment = { 'TMUX_TMPDIR' => socket_dir }
+    tmux = ->(*arguments) { Open3.capture3(environment, File.join(fixture[:bin], 'tmux'), *arguments).first.strip }
+    wait_for_pane = lambda do |text|
+      Timeout.timeout(10) { sleep 0.05 until tmux.call('capture-pane', '-p', '-t', '=one:shell').include?(text) }
+    end
+    selection_path = File.join(ENV.fetch('XDG_STATE_HOME'), 'archon/workspaces/tmux.json')
+    begin
+      workspace_terminal(%w[w t start], environment: environment) do |terminal, wait, _|
+        wait.call('Choose projects')
+        terminal.write(" j \r")
+        Timeout.timeout(10) { sleep 0.05 until tmux.call('list-clients', '-F', '#S') == 'one' }
+        tmux.call('send-keys', '-t', '=one:shell', "#{RbConfig.ruby} #{ARCHON} w t edit", 'Enter')
+        wait_for_pane.call('Choose projects')
+        tmux.call('send-keys', '-t', '=one:shell', 'Space', 'j', 'Space', 'Enter')
+        wait_for_pane.call('[y/N]')
+        tmux.call('send-keys', '-t', '=one:shell', 'y', 'Enter')
+        Timeout.timeout(10) { sleep 0.05 until tmux.call('list-sessions', '-F', '#S').empty? }
+      end
+      equal [], JSON.parse(File.read(selection_path))['projects']
+    ensure
+      tmux.call('kill-server')
+    end
+  end
+end

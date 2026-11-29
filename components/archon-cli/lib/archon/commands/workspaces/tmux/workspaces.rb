@@ -16,7 +16,7 @@ module Archon
       return stop_detached.call(arguments, state_directory) if %w[kill restart stop].include?(action) && inside_tmux
       return kill_server(capture) if action == 'kill'
       if action == 'edit'
-        backend = edit_tmux(run: run, capture: capture, ai: parsed[:ai])
+        backend = edit_tmux(run: run, capture: capture, ai: parsed[:ai], caller_pane: inside_tmux ? environment['TMUX_PANE'] : nil)
         return Workspaces.edit_projects('tmux', home: home, state_home: state_home, picker: picker, confirm: confirm, backend: backend)
       end
       marker = Workspaces.restart_marker(state_directory, 'tmux')

@@ -39,6 +39,8 @@ did not create are not shown and are never closed.
 When no tmux server is running, edit changes nothing, says so, and exits with
 status 1. Use start to launch the sessions. If a project fails, edit reports
 it, continues with the others, and exits with status 1.
+When edit runs inside a session that it closes, it saves the result first and
+closes that session last, which also ends edit.
 
 ## Stop
 
