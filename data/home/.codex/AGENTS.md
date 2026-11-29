@@ -1,4 +1,4 @@
-Before starting a task, check the available skills. When one matches the task, use it instead of working ad hoc. Do this for each new request in a session, including small follow-ups and items agreed one at a time after earlier work finished, and for work you delegate to other agents.
+Before starting a task, check the available skills and use the one that fits it best instead of working ad hoc. When more than one may fit, read all their descriptions and compare them, including what each says about the others, such as which skill to use instead in a given situation. Treat a skill that a handoff, a plan, or another skill suggests as one candidate in that comparison. Do this for each new request in a session, including small follow-ups and items agreed one at a time after earlier work finished, and for work you delegate to other agents.
 
 ## Writing
 
