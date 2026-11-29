@@ -21,7 +21,15 @@ Design: [workspace-edit.md](../design/workspace-edit.md). User branch:
   `components/archon-cli/tests/` (herdr, tmux, workspaces, terminal,
   integration tests).
 - Depends on: none.
-- Status: agreed.
+- Added by the user during review: open managed workspaces whose folder is
+  gone are shown pre-checked as "(missing)"; unchecking closes them; never
+  reopened.
+- Status: integrating.
+- Times: started 18:59; implementer 11 min 29 s, fixer 16 min 23 s.
+- Measurements: Sonnet implementer, no restarts; first review 0 blocking,
+  2 major, 2 minor, 3 nits; majors fixed on Opus in one round, its reviews
+  found 5 minor and 2 nits, then 1 minor and 1 nit, all fixed; implementer's
+  first checks passed.
 
 ## 2. VS Code `edit` and repeat-safe `start`
 
@@ -39,3 +47,17 @@ Design: [workspace-edit.md](../design/workspace-edit.md). User branch:
   `tests/visual_studio_code_test.rb`.
 - Depends on: 1 (shared picker, help, and README changes).
 - Status: agreed.
+
+## 3. Skill-choice rule wording
+
+- Decision: replace the first paragraph of `data/home/.codex/AGENTS.md` with
+  the approved B1 wording (best-fitting skill, compare all candidates'
+  descriptions including what they say about each other, a suggested skill is
+  one candidate). Goes to `master` on its own branch, not `workspace-edit`.
+- Model: fork of the main session, a few lines in one file.
+- Footprint: `data/home/.codex/AGENTS.md`.
+- Depends on: none.
+- Status: integrated into master.
+- Commits: 737cb5a, 202ff78.
+- Times: started 19:03, integrated 19:04; implementer 24 s.
+- Measurements: fork of the session; review found nothing; checks passed first run.
