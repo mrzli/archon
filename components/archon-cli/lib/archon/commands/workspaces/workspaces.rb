@@ -14,7 +14,7 @@ module Archon
         tmux (t)                 Manage tmux workspace sessions
         visual-studio-code (vsc)  Open grouped VS Code projects or stop VS Code
 
-      Choose a backend explicitly for edit, start, stop, or kill. There is no default.
+      Choose a backend explicitly for edit, kill, restart, start, or stop. There is no default.
       Use archon workspaces list --help for listing options.
       Use archon workspaces <backend> --help for backend options.
     TEXT

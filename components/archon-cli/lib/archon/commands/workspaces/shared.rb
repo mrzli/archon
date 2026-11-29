@@ -137,7 +137,7 @@ module Archon
           status = 1
         end
       end
-      remaining = backend.fetch(:open_projects).call&.map { |entry| entry.fetch(:directory) } || wanted
+      remaining = backend.fetch(:open_projects).call&.map { |entry| entry.fetch(:directory) } || []
       state_path = WorkspaceProjects.selection_path(backend_name, home: home, state_home: state_home)
       WorkspaceProjects.save_selection(state_path, WorkspaceProjects.load_selection(state_path)
         .merge('projects' => projects.select { |project| remaining.include?(project) }))

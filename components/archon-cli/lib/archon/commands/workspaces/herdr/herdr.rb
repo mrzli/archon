@@ -124,14 +124,16 @@ module Archon
     end
 
     def close_workspace(entry, request, state_path)
-      request.call(['workspace', 'close', entry.fetch(:workspace_id)])
+      begin
+        request.call(['workspace', 'close', entry.fetch(:workspace_id)])
+      rescue StandardError => error
+        warn error.message
+        return false
+      end
       selection = WorkspaceProjects.load_selection(state_path)
       ids = saved_workspace_ids(selection, state_path).reject { |directory, _| directory == entry.fetch(:directory) }
       WorkspaceProjects.save_selection(state_path, selection.merge('workspace_ids' => ids))
       true
-    rescue StandardError => error
-      warn error.message
-      false
     end
 
     def create_herdr(state_path:, capture:, run:, ai:)

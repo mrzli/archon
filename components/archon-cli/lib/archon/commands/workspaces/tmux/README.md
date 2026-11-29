@@ -36,8 +36,8 @@ no confirmation. Escape or Ctrl+C in the checklist cancels. The resulting
 projects are saved, so restart brings back the same set. Sessions that Archon
 did not create are not shown and are never closed.
 
-When no tmux server is running, edit changes nothing, says so, and
-exits with status 1. Use start to launch the sessions. If a project fails, edit reports
+When no tmux server is running, edit changes nothing, says so, and exits with
+status 1. Use start to launch the sessions. If a project fails, edit reports
 it, continues with the others, and exits with status 1.
 
 ## Stop
