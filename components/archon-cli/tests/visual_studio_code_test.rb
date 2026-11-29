@@ -628,6 +628,56 @@ test('VS Code edit keeps the windows that opened before a failure tracked and sa
   end
 end
 
+test('VS Code edit saves the expected result before closing, in case closing ends the command') do
+  fixture do |fixture|
+    a, b = %w[a b].map { |name| vsc_project(fixture[:home], "cloned/#{name}") }
+    backend = vsc_hyprland
+    capture { vsc_command(fixture, backend, ['start'], picker: vsc_start_picker(5, [a, b])) }
+    # Closing the window that hosts the command's terminal ends the command.
+    run = lambda do |command, arguments|
+      raise Interrupt if arguments.last.to_s.start_with?('hl.dsp.window.close')
+      backend[:run].call(command, arguments)
+    end
+    status, = capture { vsc_command(fixture, backend.merge(run: run), ['edit'], picker: listing_picker([a], []), confirm: ->(_) { true }) }
+    equal 130, status
+    # The closing window stays tracked until it is gone, which a later read checks.
+    equal({ 'workspace' => 5, 'projects' => [a], 'windows' => { a => '0x1', b => '0x2' } }, vsc_saved(fixture))
+  end
+end
+
+test('VS Code edit that unchecks every open project opens the new ones in that group before closing the rest') do
+  fixture do |fixture|
+    a, b, c = %w[a b c].map { |name| vsc_project(fixture[:home], "cloned/#{name}") }
+    backend = vsc_hyprland(group_workspaces: %w[5])
+    capture { vsc_command(fixture, backend, ['start'], picker: vsc_start_picker(5, [a, b])) }
+    status, output, = capture { vsc_command(fixture, backend, ['edit'], picker: listing_picker([c], []), confirm: ->(_) { true }) }
+    equal 0, status
+    assert output.include?('Closed cloned/a') && output.include?('Closed cloned/b'), output
+    equal ['0xabc', '0x3'], backend[:clients].map { |client| client['address'] }
+    equal %w[0x3], backend[:clients].last['grouped']
+    equal({ 'workspace' => 5, 'projects' => [c], 'windows' => { c => '0x3' } }, vsc_saved(fixture))
+  end
+end
+
+test('a failure while adding tabs leaves the windows in the group and focuses the first added one, or the original workspace') do
+  backend = vsc_hyprland(launch_failure: 3, group_workspaces: %w[5])
+  vsc_launch(['/one'], 5, backend[:run])
+  raises(/code --new-window \/three failed/) do
+    VSC.launch_projects(['/two', '/three'], run: backend[:run], target: { anchor: '0x1' }, track: ->(*) {}, timeout: 0)
+  end
+  equal %w[0x1 0x2], backend[:clients].last['grouped']
+  backend[:clients].drop(1).each { |client| equal 5, client['workspace']['id'] }
+  equal ['hyprctl', ['dispatch', 'hl.dsp.focus({ window = "address:0x2" })']], backend[:calls].last
+  assert backend[:calls].count { |_, arguments| arguments.last.to_s.start_with?('o.workspaces.move_window') } == 1, 'added tabs were moved to a slot'
+
+  backend = vsc_hyprland(launch_failure: 2, group_workspaces: %w[5])
+  vsc_launch(['/one'], 5, backend[:run])
+  focus = backend[:calls].length
+  raises(/failed/) { VSC.launch_projects(['/two'], run: backend[:run], target: { anchor: '0x1' }, track: ->(*) {}, timeout: 0) }
+  equal ['hyprctl', ['dispatch', 'hl.dsp.focus({ workspace = "5" })']], backend[:calls].last
+  assert backend[:calls].length > focus
+end
+
 test('VS Code stop forgets the saved windows it closed and keeps the selection') do
   fixture do |fixture|
     a = vsc_project(fixture[:home], 'cloned/a')
@@ -649,9 +699,11 @@ test('saved windows of an invalid shape are rejected without changing the file')
                  JSON.generate({ 'workspace' => 1, 'projects' => [], 'windows' => windows }))
       before = File.read(vsc_state_path(fixture))
       %w[edit start stop].each do |action|
-        status, _, error = capture { vsc_command(fixture, vsc_hyprland, [action]) }
+        backend = vsc_hyprland
+        status, _, error = capture { vsc_command(fixture, backend, [action]) }
         equal 1, status
         assert error.include?('Invalid saved selection'), error
+        equal 0, vsc_close_calls(backend)
       end
       equal before, File.read(vsc_state_path(fixture))
     end

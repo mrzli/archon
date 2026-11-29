@@ -124,7 +124,15 @@ module Archon
         grouped = hypr_clients(run).find { |window| window.fetch('address') == address }&.fetch('grouped')
         raise "Hyprland could not make a group of VS Code window #{address}." unless grouped == [address]
       end
-      { addresses: grouped, workspace: client.fetch('workspace').fetch('name') }
+      { addresses: grouped, workspace: workspace_selector(client.fetch('workspace')) }
+    end
+
+    # Selects a workspace from a client's workspace field in the forms Hyprland's selector
+    # documentation lists: a numbered workspace by its ID, and any other by its name, which
+    # for a special workspace already carries the special: prefix.
+    def workspace_selector(workspace)
+      id = workspace.fetch('id')
+      id.positive? ? id.to_s : workspace.fetch('name')
     end
 
     # Opens each project in a new window, tags it, reports it to track, and adds it as the

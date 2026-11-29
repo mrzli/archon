@@ -96,7 +96,7 @@ module Archon
     end
 
     # Reconciles the windows Archon opened with a fresh checklist. The open set is saved
-    # afterwards, also when a step fails.
+    # afterwards, also when opening or closing a window fails.
     def edit_windows(state_path, home:, run:, picker:, confirm:, launch:, timeout:)
       open = tracked_windows(load_state(state_path).fetch('windows'), hypr_clients(run))
       choice = Workspaces.choose_edit(open.empty? ? nil : open, home: home, picker: picker, resource_label: 'VS Code window')
@@ -117,6 +117,9 @@ module Archon
         end
       end
       unless closing.empty?
+        # Closing the window whose terminal runs this command ends it, so the expected
+        # result is saved first and replaced by the actual one after the wait.
+        save_open_windows(state_path, choice.fetch(:projects), run, closing: closing)
         remaining = close_windows(run, closing.map { |entry| entry.fetch(:address) }, timeout: timeout)
         closing.each do |entry|
           label = Workspaces.project_label(entry.fetch(:directory), home)
@@ -128,15 +131,24 @@ module Archon
         end
         status = 1 unless remaining.empty?
       end
-      state = load_state(state_path)
-      still_open = tracked_windows(state.fetch('windows'), hypr_clients(run))
-      directories = still_open.map { |entry| entry.fetch(:directory) }
-      projects = choice.fetch(:projects).select { |project| directories.include?(project) }
-      WorkspaceProjects.save_selection(state_path, state.merge('projects' => projects, 'windows' => window_map(still_open)))
+      save_open_windows(state_path, choice.fetch(:projects), run, closing: [])
       status
     end
 
+    # Saves the tracked windows that are open, and their projects less those about to
+    # close, in checklist order, as the selection. Closing windows stay tracked until
+    # they are gone.
+    def save_open_windows(state_path, projects, run, closing:)
+      state = load_state(state_path)
+      still_open = tracked_windows(state.fetch('windows'), hypr_clients(run))
+      directories = (still_open - closing).map { |entry| entry.fetch(:directory) }
+      WorkspaceProjects.save_selection(state_path, state.merge('projects' => projects.select { |project| directories.include?(project) },
+                                                               'windows' => window_map(still_open)))
+    end
+
     def stop_all_windows(state_path, run:)
+      # An invalid saved file is reported before anything closes.
+      load_state(state_path) if File.exist?(state_path)
       error = nil
       begin
         count = stop_windows(run: run, timeout: TIMEOUT)
