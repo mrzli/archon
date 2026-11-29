@@ -1,6 +1,6 @@
 # Workspace edit delivery queue
 
-Design: [workspace-edit.md](../design/workspace-edit.md). User branch:
+Design: [workspace-start-sync.md](../design/workspace-start-sync.md). User branch:
 `workspace-edit`.
 
 ## 1. `edit` for Herdr and tmux
@@ -62,3 +62,18 @@ Design: [workspace-edit.md](../design/workspace-edit.md). User branch:
 - Commits: 737cb5a, 202ff78.
 - Times: started 19:03, integrated 19:04; implementer 24 s.
 - Measurements: fork of the session; review found nothing; checks passed first run.
+
+## 4. Fold `edit` into `start`
+
+- Decision: implement the "Decision" and "Visual Studio Code" sections of
+  `.scratch/design/workspace-start-sync.md`. Remove the `edit` action on all
+  backends and give `start` its behavior: pre-check open projects when
+  running, otherwise the saved selection; open, close with confirmation,
+  "(missing)" entries, failed opens skipped, close the calling workspace last;
+  attach as before; VS Code skips the workspace prompt while a tracked group is
+  open. Update help, READMEs, and tests.
+- Model: Sonnet, a restructuring across several units with a settled design.
+- Footprint: `components/archon-cli/lib/archon/commands/workspaces/` and its
+  READMEs, `components/archon-cli/tests/`.
+- Depends on: 1, 2.
+- Status: in progress, started 19:58.
