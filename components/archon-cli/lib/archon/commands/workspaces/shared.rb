@@ -110,8 +110,9 @@ module Archon
         if !wanted.empty? && backend.fetch(:prepare).call
           closing = (backend.fetch(:open_projects).call || []).reject { |entry| wanted.include?(entry.fetch(:directory)) }
           unless closing.empty? || confirm.call(closing_labels(closing, home))
-            backend.fetch(:stop_launched).call
+            # Restored first, so that a failed stop still leaves the selection as before.
             save_selection_projects(state_path, previous)
+            backend.fetch(:stop_launched).call
             puts 'Cancelled. Stopped the session that this start launched; nothing else was changed.'
             return { status: 0 }
           end
@@ -128,13 +129,13 @@ module Archon
       caller_entry = closing.find { |entry| backend.fetch(:hosts_caller).call(entry) }
       kept = (closing - [caller_entry]).reject { |entry| close_project(entry, backend, home) }
       status = 1 unless kept.empty?
-      save_kept_projects(state_path, projects, accepted, kept)
+      save_kept_projects(state_path, accepted, kept)
       if caller_entry
         puts "Closing #{project_label(caller_entry.fetch(:directory), home)} last, because this command may run in it."
         $stdout.flush
         unless close_project(caller_entry, backend, home)
           status = 1
-          save_kept_projects(state_path, projects, accepted, kept + [caller_entry])
+          save_kept_projects(state_path, accepted, kept + [caller_entry])
         end
       end
       { status: status, definitions: definitions }
@@ -203,10 +204,12 @@ module Archon
     end
 
     # Adds the projects whose close failed back to the accepted selection, because they stay open.
-    def save_kept_projects(state_path, projects, accepted, kept)
+    # The kept ones include restored projects that the checklist did not list, so the
+    # result is sorted as the checklist is.
+    def save_kept_projects(state_path, accepted, kept)
       return if kept.empty?
-      directories = kept.map { |entry| entry.fetch(:directory) }
-      save_selection_projects(state_path, projects.select { |project| accepted.include?(project) || directories.include?(project) })
+      directories = (accepted + kept.map { |entry| entry.fetch(:directory) }).uniq
+      save_selection_projects(state_path, directories.sort_by { |path| path.split(File::SEPARATOR) })
     end
 
     def save_selection_projects(state_path, projects)

@@ -580,6 +580,31 @@ test('Herdr start that launches the session stops it again when closing its rest
   end
 end
 
+test('Herdr start keeps the selection when stopping a just-launched session fails, and keeps a restored project whose close fails') do
+  herdr_sync_fixture do |fixture, path, projects, context, selection_path|
+    a, b, c = projects
+    FileUtils.rm_rf(a)
+    update_herdr_state(path) { |state| state['running'] = false }
+    saved = File.read(selection_path)
+    update_herdr_state(path) { |state| state['failure'] = { 'prefix' => %w[session stop], 'remaining' => 1 } }
+    status, = capture do
+      Herdr.run_workspaces_herdr(['start'], **context, picker: recording_picker([c], []), confirm: ->(_) { false })
+    end
+    equal 1, status
+    equal saved, File.read(selection_path)
+    Herdr.run_workspaces_herdr(['stop'], home: fixture[:home])
+    update_herdr_state(path) { |state| state['failure'] = { 'prefix' => %w[workspace close], 'remaining' => 1 } }
+    status, = capture do
+      Herdr.run_workspaces_herdr(['start'], **context, picker: recording_picker([c], []), confirm: ->(_) { true })
+    end
+    equal 1, status
+    # The restored workspace of the missing folder failed to close and stays open, so it stays saved.
+    equal %w[a unmanaged c], herdr_labels(path)
+    equal [a, c], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
+    assert !herdr_labels(path).include?(File.basename(b))
+  end
+end
+
 test('Herdr start reports a failed close, keeps that project open and continues') do
   herdr_sync_fixture do |_, path, projects, context, selection_path|
     update_herdr_state(path) { |state| state['failure'] = { 'prefix' => %w[workspace close], 'remaining' => 1 } }

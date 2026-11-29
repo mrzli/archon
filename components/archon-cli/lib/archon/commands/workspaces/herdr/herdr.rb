@@ -64,9 +64,12 @@ module Archon
       wait_for_shutdown(capture)
     end
 
+    # Says whether it started the session.
     def ensure_server(capture, state_directory, start_server)
       wait_for_shutdown(capture) if session_running?(capture) && shutting_down?(capture)
-      start_server.call(capture, state_directory) unless session_running?(capture)
+      return false if session_running?(capture)
+      start_server.call(capture, state_directory)
+      true
     end
 
     def start_server(capture, state_directory)
@@ -129,10 +132,7 @@ module Archon
         },
         definitions: method(:project_definitions),
         # Launching the session restores its saved workspaces.
-        prepare: lambda {
-          ensure_server(capture, state_directory, start_server)
-          true
-        },
+        prepare: -> { ensure_server(capture, state_directory, start_server) },
         stop_launched: -> { stop_session(capture) },
         create_backend: -> { create_herdr(state_path: state_path, capture: capture, run: run, ai: ai) },
         close_project: ->(entry) { close_workspace(entry, request, state_path) },
