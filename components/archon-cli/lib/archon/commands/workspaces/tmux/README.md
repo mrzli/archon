@@ -44,6 +44,8 @@ while it is open. Edit never creates a session for a missing folder.
 When no tmux server is running, edit changes nothing, says so, and exits with
 status 1. Use start to launch the sessions. If a project fails, edit reports
 it, continues with the others, and exits with status 1.
+Newly checked projects whose session names conflict with each other are
+reported before anything changes.
 When edit runs inside a session that it closes, it saves the result first and
 closes that session last, which also ends edit.
 

@@ -377,7 +377,7 @@ test('tmux edit run from a session it closes saves the result before closing tha
     end
     equal ['=b', '=a'], kills.map(&:first)
     equal [], kills.last.last
-    assert output.include?('Closing cloned/a, which runs this command.'), output
+    assert output.include?('Closing cloned/a last, because this command may run in it.'), output
     equal %w[unmanaged], tmux_sessions
   end
 end
@@ -412,6 +412,21 @@ test('tmux edit lists an open project whose folder is gone as missing, keeps it 
     equal [b], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
     equal 0, Tmux.run_workspaces_tmux(['edit'], **context, picker: listing_picker([b], shown), confirm: no_confirmation)
     equal({ projects: [b], missing: [], checked: [b] }, shown.last)
+  end
+end
+
+test('tmux edit rejects newly checked projects whose session names conflict before changing anything') do
+  tmux_edit_fixture do |fixture, projects, context, selection_path|
+    _, b, c = projects
+    other = workspace_directory(fixture, 'personal/owner/c')
+    saved = File.read(selection_path)
+    status, _, error = capture do
+      Tmux.run_workspaces_tmux(['edit'], **context, picker: recording_picker([b, c, other], []), confirm: no_confirmation)
+    end
+    equal 1, status
+    assert error.include?('conflicts between projects'), error
+    equal %w[a b unmanaged], tmux_sessions
+    equal saved, File.read(selection_path)
   end
 end
 

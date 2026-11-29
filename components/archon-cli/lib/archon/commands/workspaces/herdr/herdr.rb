@@ -117,10 +117,14 @@ module Archon
         resource_label: 'Herdr workspace',
         open_projects: lambda {
           next nil unless session_running?(capture) && !shutting_down?(capture)
-          listed = request.call(%w[workspace list]).fetch('workspaces').map { |workspace| workspace.fetch('workspace_id') }
-          saved_workspace_ids(WorkspaceProjects.load_selection(state_path), state_path)
-            .select { |_, id| listed.include?(id) }
-            .map { |directory, id| { directory: directory, workspace_id: id } }
+          labels = request.call(%w[workspace list]).fetch('workspaces').to_h { |workspace| workspace.values_at('workspace_id', 'label') }
+          saved_workspace_ids(WorkspaceProjects.load_selection(state_path), state_path).filter_map do |directory, id|
+            next unless labels.key?(id)
+            # A remembered ID for a deleted folder may now belong to a workspace that Archon did
+            # not create, so such an entry counts only while it keeps the folder's label.
+            next if !File.directory?(directory) && labels[id] != File.basename(directory)
+            { directory: directory, workspace_id: id }
+          end
         },
         definitions: method(:project_definitions),
         create_backend: -> { create_herdr(state_path: state_path, capture: capture, run: run, ai: ai) },
@@ -130,7 +134,9 @@ module Archon
     end
 
     # Forgets the workspace before closing it, because closing the workspace that runs
-    # this command ends this process, and remembers it again if the close fails.
+    # this command ends this process, and remembers it again if the close fails. A close
+    # that took effect but reported a failure leaves a stale ID, which is ignored once
+    # the session no longer lists it.
     def close_workspace(entry, request, state_path)
       directory, id = entry.values_at(:directory, :workspace_id)
       update_workspace_ids(state_path) { |ids| ids.reject { |saved, _| saved == directory } }

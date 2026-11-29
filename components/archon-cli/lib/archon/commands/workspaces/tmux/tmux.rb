@@ -59,6 +59,7 @@ module Archon
         close_project: ->(entry) { run.call('tmux', ['kill-session', '-t', "=#{entry.fetch(:session)}"]) == 0 },
         hosts_caller: lambda { |entry|
           next false unless caller_pane
+          # If the lookup fails, the session closes in the normal order, as without tmux.
           caller_session ||= capture.call('tmux', ['display-message', '-p', '-t', caller_pane, '#{session_name}'])
           caller_session[:status] == 0 && caller_session[:output] == entry.fetch(:session)
         }

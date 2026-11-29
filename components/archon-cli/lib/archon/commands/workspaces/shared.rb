@@ -112,7 +112,7 @@ module Archon
       open_directories = open.map { |entry| entry.fetch(:directory) }
       # Open projects whose folders are gone stay listed so that they can be closed.
       discovered = WorkspaceProjects.discover_projects(home)
-      missing = open_directories - discovered
+      missing = (open_directories - discovered).uniq
       projects = (discovered + missing).sort_by { |path| path.split(File::SEPARATOR) }
       return 0 if no_projects?(projects)
       selection = picker.call(projects, { 'projects' => open_directories }, home: home, missing: missing)
@@ -130,16 +130,17 @@ module Archon
       end
       status = opening.empty? ? 0 : open_edited_projects(opening, backend, home)
       # Closing the project that runs this command ends this process, so it comes after saving.
-      last, first = closing.partition { |entry| backend.fetch(:hosts_caller).call(entry) }
-      first.each { |entry| status = 1 unless close_edited_project(entry, backend, home) }
+      caller_entry = closing.find { |entry| backend.fetch(:hosts_caller).call(entry) }
+      (closing - [caller_entry]).each { |entry| status = 1 unless close_edited_project(entry, backend, home) }
       state_path = WorkspaceProjects.selection_path(backend_name, home: home, state_home: state_home)
-      save_open_projects(state_path, projects, backend, closing: last)
-      last.each do |entry|
-        puts "Closing #{project_label(entry.fetch(:directory), home)}, which runs this command."
+      save_open_projects(state_path, projects, backend, closing: [caller_entry].compact)
+      if caller_entry
+        puts "Closing #{project_label(caller_entry.fetch(:directory), home)} last, because this command may run in it."
         $stdout.flush
-        next if close_edited_project(entry, backend, home)
-        status = 1
-        save_open_projects(state_path, projects, backend, closing: [])
+        unless close_edited_project(caller_entry, backend, home)
+          status = 1
+          save_open_projects(state_path, projects, backend, closing: [])
+        end
       end
       status
     end

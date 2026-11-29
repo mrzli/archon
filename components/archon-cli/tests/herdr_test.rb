@@ -572,7 +572,7 @@ test('Herdr edit run from a workspace it closes saves the result before closing 
     end
     equal [ids.fetch(projects[1]), ids.fetch(projects[0])], closes.map(&:first)
     equal [[], {}], closes.last.drop(1)
-    assert output.include?('Closing cloned/a, which runs this command.'), output
+    assert output.include?('Closing cloned/a last, because this command may run in it.'), output
     equal ['unmanaged'], herdr_labels(path)
   end
 end
@@ -615,5 +615,45 @@ test('Herdr edit lists an open project whose folder is gone as missing, keeps it
     equal [b], saved['workspace_ids'].keys
     equal 0, Herdr.run_workspaces_herdr(['edit'], **context, picker: listing_picker([b], shown), confirm: no_confirmation)
     equal({ projects: [b], missing: [], checked: [b] }, shown.last)
+  end
+end
+
+test('Herdr edit reports a failure to prepare new workspaces and still closes and saves') do
+  herdr_edit_fixture do |_, path, projects, context, selection_path|
+    _, b, c = projects
+    confirmed = false
+    failed = false
+    real = Archon::Workspaces.method(:capture_command)
+    capture_command = lambda do |command, arguments|
+      if confirmed && !failed && arguments.drop(2) == %w[workspace list]
+        failed = true
+        next { status: 1, output: 'list refused' }
+      end
+      real.call(command, arguments)
+    end
+    status, _, error = capture do
+      Herdr.run_workspaces_herdr(['edit'], **context, capture: capture_command, picker: recording_picker([b, c], []),
+                                 confirm: ->(_) { confirmed = true })
+    end
+    equal 1, status
+    assert error.include?('list refused'), error
+    equal %w[b unmanaged], herdr_labels(path)
+    saved = Archon::WorkspaceProjects.load_selection(selection_path)
+    equal [b], saved['projects']
+    equal [b], saved['workspace_ids'].keys
+  end
+end
+
+test('Herdr edit ignores a remembered ID of a deleted folder that another workspace now uses') do
+  herdr_edit_fixture do |_, path, projects, context, _|
+    a, b, c = projects
+    FileUtils.rm_rf(a)
+    update_herdr_state(path) do |state|
+      state['workspaces'].find { |workspace| workspace['label'] == 'a' }['label'] = 'notes'
+    end
+    shown = []
+    equal 0, Herdr.run_workspaces_herdr(['edit'], **context, picker: listing_picker([b], shown), confirm: no_confirmation)
+    equal [{ projects: [b, c], missing: [], checked: [b] }], shown
+    equal %w[notes b unmanaged], herdr_labels(path)
   end
 end
