@@ -46,7 +46,7 @@ module Archon
         return 0
       end
       state_path = WorkspaceProjects.selection_path('visual-studio-code', home: home, state_home: state_home)
-      selection = picker.call(projects, WorkspaceProjects.load_selection(state_path, workspace: true), home: home, workspace: true)
+      selection = picker.call(projects, WorkspaceProjects.load_selection(state_path, workspace: true), home: home, missing: [], workspace: true)
       unless selection
         puts 'Cancelled.'
         return 0

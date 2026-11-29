@@ -58,7 +58,8 @@ test('terminal backends share discovery and remember selections independently fr
     seen = []
     %w[tmux herdr].each_with_index do |backend, index|
       project = [first, second][index]
-      picker = lambda do |paths, previous, home:|
+      picker = lambda do |paths, previous, home:, missing:|
+        equal [], missing
         seen << [backend, paths, previous, home]
         { 'projects' => [project] }
       end
@@ -103,8 +104,9 @@ test('VS Code remembers its workspace and selection in its own state file') do
   fixture do |fixture|
     project = workspace_directory(fixture)
     state_root = File.join(fixture[:root], 'state')
-    picker = ->(paths, previous, home:, workspace:) {
+    picker = ->(paths, previous, home:, missing:, workspace:) {
       equal true, workspace
+      equal [], missing
       equal [File.dirname(project), project], paths
       equal fixture[:home], home
       equal({ 'workspace' => 1, 'projects' => [] }, previous)

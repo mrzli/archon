@@ -396,6 +396,25 @@ test('tmux edit keeps the calling session saved when closing it fails') do
   end
 end
 
+test('tmux edit lists an open project whose folder is gone as missing, keeps it while checked and closes it when unchecked') do
+  tmux_edit_fixture do |_, projects, context, selection_path|
+    a, b, c = projects
+    FileUtils.rm_rf([a, c])
+    shown = []
+    equal 0, Tmux.run_workspaces_tmux(['edit'], **context, picker: listing_picker([a, b], shown), confirm: no_confirmation)
+    equal [{ projects: [a, b], missing: [a], checked: [a, b] }], shown
+    equal %w[a b unmanaged], tmux_sessions
+    equal [a, b], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
+    asked = []
+    equal 0, Tmux.run_workspaces_tmux(['edit'], **context, picker: listing_picker([b], shown), confirm: ->(labels) { asked << labels; true })
+    equal [['cloned/a']], asked
+    equal %w[b unmanaged], tmux_sessions
+    equal [b], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
+    equal 0, Tmux.run_workspaces_tmux(['edit'], **context, picker: listing_picker([b], shown), confirm: no_confirmation)
+    equal({ projects: [b], missing: [], checked: [b] }, shown.last)
+  end
+end
+
 test('closing confirmation lists the projects and accepts only an explicit yes') do
   { "y\n" => true, "YES\n" => true, "\n" => false, "n\n" => false, '' => false }.each do |answer, expected|
     output = StringIO.new

@@ -50,18 +50,19 @@ module Archon
       { action: action, ai: options.empty? ? DEFAULT_AI : options.last }
     end
 
-    def discover_projects_or_report(home)
-      projects = WorkspaceProjects.discover_projects(home)
-      puts 'No projects found under ~/projects/cloned or ~/projects/personal.' if projects.empty?
-      projects
+    # Reports an empty project checklist and says whether it is empty.
+    def no_projects?(projects)
+      return false unless projects.empty?
+      puts 'No projects found under ~/projects/cloned or ~/projects/personal.'
+      true
     end
 
     def select_projects(backend, home:, state_home:, picker:)
-      projects = discover_projects_or_report(home)
-      return nil if projects.empty?
+      projects = WorkspaceProjects.discover_projects(home)
+      return nil if no_projects?(projects)
       state_path = WorkspaceProjects.selection_path(backend, home: home, state_home: state_home)
       saved = WorkspaceProjects.load_selection(state_path)
-      selection = picker.call(projects, saved, home: home)
+      selection = picker.call(projects, saved, home: home, missing: [])
       unless selection
         puts 'Cancelled.'
         return nil
@@ -108,11 +109,13 @@ module Archon
         warn "No Archon #{backend.fetch(:resource_label)}s are running, so nothing changed. Use start to launch them."
         return 1
       end
-      projects = discover_projects_or_report(home)
-      return 0 if projects.empty?
-      open = open.select { |entry| projects.include?(entry.fetch(:directory)) }
       open_directories = open.map { |entry| entry.fetch(:directory) }
-      selection = picker.call(projects, { 'projects' => open_directories }, home: home)
+      # Open projects whose folders are gone stay listed so that they can be closed.
+      discovered = WorkspaceProjects.discover_projects(home)
+      missing = open_directories - discovered
+      projects = (discovered + missing).sort_by { |path| path.split(File::SEPARATOR) }
+      return 0 if no_projects?(projects)
+      selection = picker.call(projects, { 'projects' => open_directories }, home: home, missing: missing)
       unless selection
         puts 'Cancelled.'
         return 0

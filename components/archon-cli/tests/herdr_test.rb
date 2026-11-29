@@ -596,3 +596,24 @@ test('Herdr edit keeps the calling workspace saved when closing it fails') do
     equal({ projects[0] => ids.fetch(projects[0]) }, saved['workspace_ids'])
   end
 end
+
+test('Herdr edit lists an open project whose folder is gone as missing, keeps it while checked and closes it when unchecked') do
+  herdr_edit_fixture do |_, path, projects, context, selection_path|
+    a, b, c = projects
+    FileUtils.rm_rf([a, c])
+    shown = []
+    equal 0, Herdr.run_workspaces_herdr(['edit'], **context, picker: listing_picker([a, b], shown), confirm: no_confirmation)
+    equal [{ projects: [a, b], missing: [a], checked: [a, b] }], shown
+    equal %w[a b unmanaged], herdr_labels(path)
+    equal [a, b], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
+    asked = []
+    equal 0, Herdr.run_workspaces_herdr(['edit'], **context, picker: listing_picker([b], shown), confirm: ->(labels) { asked << labels; true })
+    equal [['cloned/a']], asked
+    equal %w[b unmanaged], herdr_labels(path)
+    saved = Archon::WorkspaceProjects.load_selection(selection_path)
+    equal [b], saved['projects']
+    equal [b], saved['workspace_ids'].keys
+    equal 0, Herdr.run_workspaces_herdr(['edit'], **context, picker: listing_picker([b], shown), confirm: no_confirmation)
+    equal({ projects: [b], missing: [], checked: [b] }, shown.last)
+  end
+end

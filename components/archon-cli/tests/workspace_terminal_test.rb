@@ -97,3 +97,28 @@ test('an isolated installed CLI selects and starts projects through both executa
     equal({ 'projects' => [project] }, JSON.parse(File.read(File.join(ENV['XDG_STATE_HOME'], 'archon/workspaces/tmux.json'))))
   end
 end
+
+test('the edit checklist marks an open project whose folder is gone as missing') do
+  fixture do |fixture|
+    ENV['TMW_TMUX_STATE'] = File.join(fixture[:root], 'tmux')
+    first = workspace_directory(fixture, 'cloned/one')
+    second = workspace_directory(fixture, 'cloned/two')
+    environment = { 'TMUX' => 'fixture' }
+    status, = workspace_terminal(%w[w t start], environment: environment) do |terminal, wait, _|
+      wait.call('Choose projects')
+      terminal.write(" j \r")
+    end
+    equal 0, status
+    FileUtils.rm_rf(first)
+    status, = workspace_terminal(%w[w t edit], environment: environment) do |terminal, wait, text|
+      wait.call('Choose projects')
+      assert text.include?('[x] cloned/one (missing)') && text.include?('[x] cloned/two'), text
+      terminal.write(" \r")
+      wait.call('[y/N]')
+      terminal.write("y\r")
+    end
+    equal 0, status
+    equal ['two'], Dir.children(File.join(ENV['TMW_TMUX_STATE'], 'sessions'))
+    equal [second], JSON.parse(File.read(File.join(ENV['XDG_STATE_HOME'], 'archon/workspaces/tmux.json')))['projects']
+  end
+end

@@ -2,7 +2,8 @@ require 'io/console'
 
 module Archon
   module WorkspaceProjects
-    def pick_projects(projects, previous, home:, workspace: false, input: $stdin, output: $stdout)
+    # missing lists projects that still have a workspace but whose folder is no longer discovered.
+    def pick_projects(projects, previous, home:, missing:, workspace: false, input: $stdin, output: $stdout)
       raise 'Choosing projects requires an interactive terminal.' unless input.tty? && output.tty?
       input.raw do
         output.write("\e[?1049h\e[?25l")
@@ -15,7 +16,10 @@ module Archon
           selection['workspace'] = indices.first + 1
         end
         selected = projects.each_index.select { |index| previous.fetch('projects').include?(projects[index]) }
-        labels = projects.map { |path| path.delete_prefix("#{home}/projects/") }
+        labels = projects.map do |path|
+          label = path.delete_prefix("#{home}/projects/")
+          missing.include?(path) ? "#{label} (missing)" : label
+        end
         indices = pick_list('Choose projects', labels, selected, selected.first || 0, input, output, multiple: true)
         return nil unless indices
         selection.merge('projects' => indices.map { |index| projects[index] })

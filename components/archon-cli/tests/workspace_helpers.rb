@@ -53,3 +53,11 @@ end
 def no_confirmation
   ->(_) { raise 'must not ask for confirmation' }
 end
+
+# A picker that records the projects it listed, the missing ones and the pre-checked ones, and answers with the given paths.
+def listing_picker(answer, shown)
+  lambda do |projects, previous, missing:, **_|
+    shown << { projects: projects, missing: missing, checked: previous.fetch('projects') }
+    { 'projects' => answer }
+  end
+end
