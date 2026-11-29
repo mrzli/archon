@@ -105,9 +105,13 @@ module Archon
       workspace_ids
     end
 
+    def session_request(capture)
+      ->(arguments) { Herdr.request(SESSION, arguments, capture) }
+    end
+
     # Edit works on workspaces whose remembered IDs the running session still lists.
     def edit_herdr(state_path:, capture:, run:, ai:)
-      request = ->(arguments) { Herdr.request(SESSION, arguments, capture) }
+      request = session_request(capture)
       {
         resource_label: 'Herdr workspace',
         open_projects: lambda {
@@ -137,7 +141,7 @@ module Archon
     end
 
     def create_herdr(state_path:, capture:, run:, ai:)
-      request = ->(arguments) { Herdr.request(SESSION, arguments, capture) }
+      request = session_request(capture)
       selection = WorkspaceProjects.load_selection(state_path)
       workspace_ids = saved_workspace_ids(selection, state_path)
       remember_workspace = lambda do |definition, workspace|

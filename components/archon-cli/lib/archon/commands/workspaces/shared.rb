@@ -50,12 +50,15 @@ module Archon
       { action: action, ai: options.empty? ? DEFAULT_AI : options.last }
     end
 
-    def select_projects(backend, home:, state_home:, picker:)
+    def discover_projects_or_report(home)
       projects = WorkspaceProjects.discover_projects(home)
-      if projects.empty?
-        puts 'No projects found under ~/projects/cloned or ~/projects/personal.'
-        return nil
-      end
+      puts 'No projects found under ~/projects/cloned or ~/projects/personal.' if projects.empty?
+      projects
+    end
+
+    def select_projects(backend, home:, state_home:, picker:)
+      projects = discover_projects_or_report(home)
+      return nil if projects.empty?
       state_path = WorkspaceProjects.selection_path(backend, home: home, state_home: state_home)
       saved = WorkspaceProjects.load_selection(state_path)
       selection = picker.call(projects, saved, home: home)
@@ -105,11 +108,8 @@ module Archon
         warn "No Archon #{backend.fetch(:resource_label)}s are running, so nothing changed. Use start to launch them."
         return 1
       end
-      projects = WorkspaceProjects.discover_projects(home)
-      if projects.empty?
-        puts 'No projects found under ~/projects/cloned or ~/projects/personal.'
-        return 0
-      end
+      projects = discover_projects_or_report(home)
+      return 0 if projects.empty?
       open = open.select { |entry| projects.include?(entry.fetch(:directory)) }
       open_directories = open.map { |entry| entry.fetch(:directory) }
       selection = picker.call(projects, { 'projects' => open_directories }, home: home)
