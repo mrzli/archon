@@ -37,9 +37,9 @@ module Archon
       }
     end
 
-    # Edit works on the sessions Archon tagged, whatever their names. caller_pane is
-    # the tmux pane that runs edit, if any.
-    def edit_tmux(run:, capture:, ai:, caller_pane:)
+    # Start syncs the sessions Archon tagged, whatever their names. caller_pane is
+    # the tmux pane that runs start, if any.
+    def sync_tmux(run:, capture:, ai:, caller_pane:)
       caller_session = nil
       {
         resource_label: 'tmux session',
@@ -55,6 +55,7 @@ module Archon
           end
         },
         definitions: method(:project_definitions),
+        launch: -> { wait_for_server_exit(capture) },
         create_backend: -> { create_tmux(run: run, capture: capture, ai: ai) },
         close_project: ->(entry) { run.call('tmux', ['kill-session', '-t', "=#{entry.fetch(:session)}"]) == 0 },
         hosts_caller: lambda { |entry|

@@ -18,8 +18,10 @@ test('tmux checklist saves choices, restores defaults, ignores deleted projects,
     FileUtils.rm_rf(first)
     status, = workspace_terminal(%w[w t start], environment: { 'TMUX' => 'fixture' }) do |terminal, wait, text|
       wait.call('Choose projects')
-      assert text.include?('[ ] personal/owner/two')
-      terminal.write("j \r")
+      assert text.include?('[x] cloned/one (missing)') && text.include?('[ ] personal/owner/two'), text
+      terminal.write(" jj \r")
+      wait.call('[y/N]')
+      terminal.write("y\r")
     end
     equal 0, status
     equal({ 'projects' => [second] }, JSON.parse(File.read(path)))
@@ -30,6 +32,7 @@ end
 test('terminal checklist cancellation preserves state and empty choices save without backend operations') do
   fixture do |fixture|
     workspace_directory(fixture)
+    ENV['TMW_TMUX_STATE'] = File.join(fixture[:root], 'tmux')
     path = File.join(ENV['XDG_STATE_HOME'], 'archon/workspaces/tmux.json')
     Archon::WorkspaceProjects.save_selection(path, { 'projects' => [File.join(fixture[:home], 'deleted')] })
     before = File.read(path)
@@ -47,7 +50,8 @@ test('terminal checklist cancellation preserves state and empty choices save wit
     end
     equal 0, status
     equal({ 'projects' => [] }, JSON.parse(File.read(path)))
-    assert !File.exist?(File.join(fixture[:root], 'tmux'))
+    calls = File.read(File.join(fixture[:root], 'tmux', 'calls'))
+    assert calls.lines.all? { |line| line.include?(' list-sessions ') }, calls
     equal 1, run_archon(%w[w t start])[:status]
     equal 1, run_archon(%w[w h start])[:status]
   end
@@ -98,7 +102,7 @@ test('an isolated installed CLI selects and starts projects through both executa
   end
 end
 
-test('the edit checklist marks an open project whose folder is gone as missing') do
+test('the start checklist marks an open project whose folder is gone as missing') do
   fixture do |fixture|
     ENV['TMW_TMUX_STATE'] = File.join(fixture[:root], 'tmux')
     first = workspace_directory(fixture, 'cloned/one')
@@ -110,7 +114,7 @@ test('the edit checklist marks an open project whose folder is gone as missing')
     end
     equal 0, status
     FileUtils.rm_rf(first)
-    status, = workspace_terminal(%w[w t edit], environment: environment) do |terminal, wait, text|
+    status, = workspace_terminal(%w[w t start], environment: environment) do |terminal, wait, text|
       wait.call('Choose projects')
       assert text.include?('[x] cloned/one (missing)') && text.include?('[x] cloned/two'), text
       terminal.write(" \r")

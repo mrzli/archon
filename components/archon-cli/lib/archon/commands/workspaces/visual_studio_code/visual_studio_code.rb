@@ -8,19 +8,18 @@ module Archon
     extend self
 
     HELP = <<~TEXT.chomp.freeze
-      Usage: archon workspaces visual-studio-code <edit|start|stop>
-             archon w vsc <edit|start|stop>
+      Usage: archon workspaces visual-studio-code <start|stop>
+             archon w vsc <start|stop>
 
-      edit   Choose which projects have a window in the group, starting from the open
-             ones, then open newly checked projects and close unchecked ones after you
-             confirm
-      start  Choose a workspace on the focused monitor and projects, then open a
-             Hyprland tabbed group, or add the projects that are not open to it
+      start  Open a Hyprland tabbed group of projects. With no group open, choose a
+             workspace on the focused monitor and projects. With a group open, choose
+             which projects have a window in it: newly checked projects join it, and
+             unchecked ones close after you confirm
       stop   Close ALL VS Code windows in the current Hyprland session
 
-      Edit and start require an interactive terminal, and hyprctl and code on PATH.
-      Start also requires Omarchy's per-monitor workspaces.
-      Only windows that edit or start opened are shown or closed by edit.
+      Start requires an interactive terminal, and hyprctl and code on PATH.
+      A new group also requires Omarchy's per-monitor workspaces.
+      Only windows that start opened are shown or closed by start.
       Projects are direct directories in ~/projects/cloned, ~/projects/personal, and ~/projects/personal/<owner>.
       Workspace and project selections are remembered for the next start.
       j/k or Up/Down: navigate. Space: toggle. Enter: accept. Esc or Ctrl+C: cancel.
@@ -30,7 +29,7 @@ module Archon
     # How long to wait for a new window to appear and for closed windows to go.
     TIMEOUT = 30
 
-    ACTIONS = %w[edit start stop].freeze
+    ACTIONS = %w[start stop].freeze
 
     def run_visual_studio_code(arguments, home: Dir.home, state_home: ENV['XDG_STATE_HOME'],
                                run: Shared.method(:run_process), picker: WorkspaceProjects.method(:pick_projects),
@@ -42,14 +41,13 @@ module Archon
         return 0
       end
       unless arguments.length == 1 && ACTIONS.include?(arguments.first)
-        warn "Expected edit, start, or stop.\n\n#{HELP}"
+        warn "Expected start or stop.\n\n#{HELP}"
         return 2
       end
       state_path = WorkspaceProjects.selection_path('visual-studio-code', home: home, state_home: state_home)
       case arguments.first
-      when 'edit'
-        edit_windows(state_path, home: home, run: run, picker: picker, confirm: confirm, launch: launch, timeout: TIMEOUT)
-      when 'start' then start_windows(state_path, home: home, run: run, picker: picker, launch: launch)
+      when 'start'
+        start_windows(state_path, home: home, run: run, picker: picker, confirm: confirm, launch: launch, timeout: TIMEOUT)
       else stop_all_windows(state_path, run: run)
       end
     rescue Interrupt
@@ -60,57 +58,53 @@ module Archon
       1
     end
 
-    def start_windows(state_path, home:, run:, picker:, launch:)
+    # Opens a new group when no tracked window is open. Otherwise reconciles the windows
+    # Archon opened with a fresh checklist.
+    def start_windows(state_path, home:, run:, picker:, confirm:, launch:, timeout:)
+      state = load_state(state_path)
+      windows = state.fetch('windows')
+      open = windows.empty? ? [] : tracked_windows(windows, hypr_clients(run))
+      if open.empty?
+        start_group(state_path, state, home: home, run: run, picker: picker, launch: launch, timeout: timeout)
+      else
+        sync_group(state_path, open, home: home, run: run, picker: picker, confirm: confirm, launch: launch, timeout: timeout)
+      end
+    end
+
+    def start_group(state_path, state, home:, run:, picker:, launch:, timeout:)
       projects = WorkspaceProjects.discover_projects(home)
       return 0 if Workspaces.no_projects?(projects)
-      state = load_state(state_path)
       selection = picker.call(projects, state.slice('workspace', 'projects'), home: home, missing: [], workspace: true)
       unless selection
         puts 'Cancelled.'
         return 0
       end
-      state = state.merge(selection)
-      WorkspaceProjects.save_selection(state_path, state)
+      WorkspaceProjects.save_selection(state_path, state.merge(selection).merge('windows' => {}))
       selected = selection.fetch('projects')
       if selected.empty?
         puts 'No projects selected.'
         return 0
       end
-      open = tracked_windows(state.fetch('windows'), hypr_clients(run))
-      WorkspaceProjects.save_selection(state_path, state.merge('windows' => window_map(open)))
-      open_directories = open.map { |entry| entry.fetch(:directory) }
-      opening = selected - open_directories
-      skipped = selected.length - opening.length
-      if opening.empty?
-        puts 'All selected projects are already open.'
-        return 0
-      end
-      target = open.empty? ? { slot: selection.fetch('workspace') } : { anchor: open.first.fetch(:address) }
-      launch.call(opening, run: run, target: target, track: tracker(state_path), timeout: TIMEOUT)
-      if open.empty?
-        puts "Opened #{count_label(opening.length)} in workspace #{selection.fetch('workspace')}."
-      else
-        puts "Added #{count_label(opening.length)} to the open group; #{skipped} already open."
-      end
+      launch.call(selected, run: run, target: { slot: selection.fetch('workspace') }, track: tracker(state_path), timeout: timeout)
+      puts "Opened #{count_label(selected.length)} in workspace #{selection.fetch('workspace')}."
       0
     end
 
-    # Reconciles the windows Archon opened with a fresh checklist. The open set is saved
+    # Reconciles the open windows with a fresh checklist. The open set is saved
     # afterwards, also when opening or closing a window fails.
-    def edit_windows(state_path, home:, run:, picker:, confirm:, launch:, timeout:)
-      open = tracked_windows(load_state(state_path).fetch('windows'), hypr_clients(run))
-      choice = Workspaces.choose_edit(open.empty? ? nil : open, home: home, picker: picker, resource_label: 'VS Code window')
+    def sync_group(state_path, open, home:, run:, picker:, confirm:, launch:, timeout:)
+      choice = Workspaces.choose_sync(open, saved: [], home: home, picker: picker)
       return choice.fetch(:status) if choice.key?(:status)
       closing = choice.fetch(:closing)
-      return 0 unless Workspaces.confirm_edit(closing, confirm: confirm, home: home)
+      return 0 unless Workspaces.confirm_close(closing, confirm: confirm, home: home)
       status = 0
-      opening = choice.fetch(:opening)
+      opening = choice.fetch(:wanted) - choice.fetch(:open_directories)
       unless opening.empty?
         # New tabs join a group that stays open where possible.
         anchor = ((open - closing).first || open.first).fetch(:address)
         begin
           launch.call(opening, run: run, target: { anchor: anchor }, track: tracker(state_path), timeout: timeout)
-          puts "Opened #{count_label(opening.length)} in the open group."
+          puts "Added #{count_label(opening.length)} to the open group."
         rescue StandardError => error
           warn "Failed to open VS Code windows: #{error.message}"
           status = 1

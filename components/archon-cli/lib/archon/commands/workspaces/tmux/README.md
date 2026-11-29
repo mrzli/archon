@@ -1,8 +1,6 @@
 # tmux workspaces command
 
 ```bash
-archon workspaces tmux edit
-archon workspaces tmux edit --ai codex
 archon workspaces tmux start
 archon workspaces tmux start --ai codex
 archon workspaces tmux stop
@@ -12,42 +10,37 @@ archon workspaces tmux kill
 archon workspaces tmux --help
 ```
 
-Start chooses projects using the [shared project checklist](../README.md) and
-gives each one a session named after the project folder, with `.` and `:`
-replaced by `-`. tmux requires unique names, so start reports projects whose
-names conflict and refuses to reuse another project's session. Repeated starts
-preserve existing sessions. Failed creations roll back their new resources, and
-later projects are still attempted.
+Start makes the open sessions match a [shared project checklist](../README.md)
+and gives each newly checked project a session named after the project folder,
+with `.` and `:` replaced by `-`, with the default tabs and the `--ai` tool.
+tmux requires unique names, so start reports projects whose names conflict and
+refuses to reuse another project's session.
 
-Interactive starts outside tmux attach in the current terminal and focus the
-first selected project. Inside tmux, the current view is preserved.
+While a tmux server has Archon sessions, the checklist pre-checks the projects
+that have a session now. Otherwise it pre-checks the remembered selection. On
+Enter, start opens newly checked projects, starting the server when needed, and
+closes unchecked ones. Sessions that Archon did not create are not shown and
+are never closed. Escape or Ctrl+C in the checklist cancels.
 
-## Edit
-
-Edit changes which projects have an open session without attaching or
-changing your view. It shows the [shared project checklist](../README.md) with
-the projects that currently have a session pre-checked, not the saved
-selection. On Enter, newly checked projects get sessions with the default
-tabs and `--ai` tool, and unchecked ones have their sessions closed.
-
-Before closing anything, edit lists the projects it will close and asks
+Before closing anything, start lists the projects it will close and asks
 `[y/N]`. Answering anything else closes and opens nothing. Opening alone needs
-no confirmation. Escape or Ctrl+C in the checklist cancels. The resulting
-projects are saved, so restart brings back the same set. Sessions that Archon
-did not create are not shown and are never closed.
+no confirmation. The resulting projects are saved, so restart brings back the
+same set.
 
 An open session whose project folder no longer exists is listed pre-checked
 and marked `(missing)`. Unchecking it closes it, with the same confirmation.
 Leaving it checked keeps it open as it is, and it stays in the saved projects
-while it is open. Edit never creates a session for a missing folder.
+while it is open. Start never creates a session for a missing folder.
 
-When no tmux server is running, edit changes nothing, says so, and exits with
-status 1. Use start to launch the sessions. If a project fails, edit reports
-it, continues with the others, and exits with status 1.
-Newly checked projects whose session names conflict with each other are
-reported before anything changes.
-When edit runs inside a session that it closes, it saves the result first and
-closes that session last, which also ends edit.
+Repeated starts preserve existing sessions. Failed creations roll back their
+new resources, and later projects are still attempted. A project that fails is
+reported, start continues with the others, and exits with status 1. Newly
+checked projects whose session names conflict with each other are reported
+before anything changes. When start runs inside a session that it closes, it
+saves the result first and closes that session last, which also ends start.
+
+Interactive starts outside tmux attach in the current terminal and focus the
+first selected project. Inside tmux, the current view is preserved.
 
 ## Stop
 

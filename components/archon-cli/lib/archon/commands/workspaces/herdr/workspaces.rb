@@ -16,11 +16,6 @@ module Archon
       state_path = WorkspaceProjects.selection_path('herdr', home: home, state_home: state_home)
       return stop_detached.call(arguments, state_directory) if %w[kill restart stop].include?(action) && inside_herdr
       return kill_all_sessions(capture, state_path: state_path) if action == 'kill'
-      if action == 'edit'
-        backend = edit_herdr(state_path: state_path, capture: capture, run: run, ai: parsed[:ai],
-                             caller_workspace_id: inside_herdr ? environment['HERDR_WORKSPACE_ID'] : nil)
-        return Workspaces.edit_projects('herdr', home: home, state_home: state_home, picker: picker, confirm: confirm, backend: backend)
-      end
       marker = Workspaces.restart_marker(state_directory, 'herdr')
       restart_started = Time.now.to_f
       Workspaces.mark_restart(marker, started_at: restart_started, finished: false) if action == 'restart'
@@ -29,26 +24,30 @@ module Archon
           stop_session(capture)
           return 0 if action == 'stop'
         end
-        projects = if action == 'restart'
-                     Workspaces.saved_projects('herdr', home: home, state_home: state_home)
-                   else
-                     Workspaces.select_projects('herdr', home: home, state_home: state_home, picker: picker)
-                   end
-        return 0 if projects.nil? || projects.empty?
-        definitions = project_definitions(projects)
-        ensure_server(capture, state_directory, start_server)
-        backend = create_herdr(state_path: state_path, capture: capture, run: run, ai: parsed[:ai])
-        status = Workspaces.start_projects(definitions, backend)
+        if action == 'restart'
+          projects = Workspaces.saved_projects('herdr', home: home, state_home: state_home)
+          return 0 if projects.empty?
+          definitions = project_definitions(projects)
+          ensure_server(capture, state_directory, start_server)
+          status = Workspaces.start_projects(definitions, create_herdr(state_path: state_path, capture: capture, run: run, ai: parsed[:ai]))
+        else
+          synced = Workspaces.sync_projects('herdr', home: home, state_home: state_home, picker: picker, confirm: confirm,
+            backend: sync_herdr(state_path: state_path, state_directory: state_directory, capture: capture, run: run,
+                                start_server: start_server, ai: parsed[:ai],
+                                caller_workspace_id: inside_herdr ? environment['HERDR_WORKSPACE_ID'] : nil))
+          status = synced.fetch(:status)
+          definitions = synced[:definitions]
+        end
       ensure
         Workspaces.mark_restart(marker, started_at: restart_started, finished: true) if action == 'restart'
       end
-      return status if status != 0 || inside_herdr || !tty
+      return status if status != 0 || definitions.nil? || inside_herdr || !tty
       loop do
+        backend = create_herdr(state_path: state_path, capture: capture, run: run, ai: parsed[:ai])
         attached_at = Time.now.to_f
         status = Workspaces.attach_after_start(definitions, backend)
         # A restart from inside Herdr closes this client; reattach once it has finished.
         return status unless Workspaces.wait_for_restart(marker, since: attached_at) && session_running?(capture)
-        backend = create_herdr(state_path: state_path, capture: capture, run: run, ai: parsed[:ai])
       end
     rescue Interrupt
       puts 'Cancelled.'

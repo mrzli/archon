@@ -15,10 +15,6 @@ module Archon
       state_directory = WorkspaceProjects.state_directory(home: home, state_home: state_home)
       return stop_detached.call(arguments, state_directory) if %w[kill restart stop].include?(action) && inside_tmux
       return kill_server(capture) if action == 'kill'
-      if action == 'edit'
-        backend = edit_tmux(run: run, capture: capture, ai: parsed[:ai], caller_pane: inside_tmux ? environment['TMUX_PANE'] : nil)
-        return Workspaces.edit_projects('tmux', home: home, state_home: state_home, picker: picker, confirm: confirm, backend: backend)
-      end
       marker = Workspaces.restart_marker(state_directory, 'tmux')
       restart_started = Time.now.to_f
       Workspaces.mark_restart(marker, started_at: restart_started, finished: false) if action == 'restart'
@@ -27,20 +23,23 @@ module Archon
           status = stop_managed_sessions(run: run, capture: capture)
           return status if action == 'stop' || status != 0
         end
-        projects = if action == 'restart'
-                     Workspaces.saved_projects('tmux', home: home, state_home: state_home)
-                   else
-                     Workspaces.select_projects('tmux', home: home, state_home: state_home, picker: picker)
-                   end
-        return 0 if projects.nil? || projects.empty?
-        definitions = project_definitions(projects)
-        wait_for_server_exit(capture)
-        backend = create_tmux(run: run, capture: capture, ai: parsed[:ai])
-        status = Workspaces.start_projects(definitions, backend)
+        if action == 'restart'
+          projects = Workspaces.saved_projects('tmux', home: home, state_home: state_home)
+          return 0 if projects.empty?
+          definitions = project_definitions(projects)
+          wait_for_server_exit(capture)
+          status = Workspaces.start_projects(definitions, create_tmux(run: run, capture: capture, ai: parsed[:ai]))
+        else
+          synced = Workspaces.sync_projects('tmux', home: home, state_home: state_home, picker: picker, confirm: confirm,
+            backend: sync_tmux(run: run, capture: capture, ai: parsed[:ai], caller_pane: inside_tmux ? environment['TMUX_PANE'] : nil))
+          status = synced.fetch(:status)
+          definitions = synced[:definitions]
+        end
       ensure
         Workspaces.mark_restart(marker, started_at: restart_started, finished: true) if action == 'restart'
       end
-      return status if status != 0 || inside_tmux || !tty
+      return status if status != 0 || definitions.nil? || inside_tmux || !tty
+      backend = create_tmux(run: run, capture: capture, ai: parsed[:ai])
       loop do
         attached_at = Time.now.to_f
         status = Workspaces.attach_after_start(definitions, backend)

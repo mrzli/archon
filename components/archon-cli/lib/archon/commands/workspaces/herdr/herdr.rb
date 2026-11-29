@@ -109,9 +109,9 @@ module Archon
       ->(arguments) { Herdr.request(SESSION, arguments, capture) }
     end
 
-    # Edit works on workspaces whose remembered IDs the running session still lists.
-    # caller_workspace_id is the Herdr workspace that runs edit, if any.
-    def edit_herdr(state_path:, capture:, run:, ai:, caller_workspace_id:)
+    # Start syncs workspaces whose remembered IDs the running session still lists.
+    # caller_workspace_id is the Herdr workspace that runs start, if any.
+    def sync_herdr(state_path:, state_directory:, capture:, run:, start_server:, ai:, caller_workspace_id:)
       request = session_request(capture)
       {
         resource_label: 'Herdr workspace',
@@ -128,6 +128,7 @@ module Archon
           end
         },
         definitions: method(:project_definitions),
+        launch: -> { ensure_server(capture, state_directory, start_server) },
         create_backend: -> { create_herdr(state_path: state_path, capture: capture, run: run, ai: ai) },
         close_project: ->(entry) { close_workspace(entry, request, state_path) },
         hosts_caller: ->(entry) { !caller_workspace_id.nil? && entry.fetch(:workspace_id) == caller_workspace_id }

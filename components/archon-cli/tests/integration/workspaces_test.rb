@@ -71,7 +71,7 @@ test('real tmux restart from inside a session reattaches the terminal that start
   end
 end
 
-test('real tmux edit closes only the unchecked session and leaves other and unmanaged sessions open') do
+test('real tmux start closes only the unchecked session and leaves other and unmanaged sessions open') do
   fixture do |fixture|
     socket = File.join(fixture[:root], 'tmux.sock')
     invoke = lambda do |arguments|
@@ -93,12 +93,12 @@ test('real tmux edit closes only the unchecked session and leaves other and unma
       equal 0, Archon::WorkspacesTmux.run_workspaces_tmux(['start'], **context, picker: workspace_picker(projects))
       equal 0, invoke.call(['new-session', '-d', '-s', 'unmanaged', 'sleep', '60'])[:status]
       shown = []
-      equal 0, Archon::WorkspacesTmux.run_workspaces_tmux(['edit'], **context, picker: recording_picker([projects.last], shown),
+      equal 0, Archon::WorkspacesTmux.run_workspaces_tmux(['start'], **context, picker: recording_picker([projects.last], shown),
                                                           confirm: ->(_) { true })
       equal [projects], shown
       equal %w[two unmanaged], sessions.call
       equal [projects.last], JSON.parse(File.read(File.join(ENV.fetch('XDG_STATE_HOME'), 'archon/workspaces/tmux.json')))['projects']
-      equal 0, Archon::WorkspacesTmux.run_workspaces_tmux(['edit'], **context, picker: recording_picker([], []), confirm: ->(_) { true })
+      equal 0, Archon::WorkspacesTmux.run_workspaces_tmux(['start'], **context, picker: recording_picker([], []), confirm: ->(_) { true })
       equal %w[unmanaged], sessions.call
     ensure
       invoke.call(['kill-server'])
@@ -106,7 +106,7 @@ test('real tmux edit closes only the unchecked session and leaves other and unma
   end
 end
 
-test('real tmux edit run from a session it closes saves the result and closes that session last') do
+test('real tmux start run from a session it closes saves the result and closes that session last') do
   fixture do |fixture|
     socket_dir = File.join(fixture[:root], 'tmux')
     FileUtils.mkdir_p(socket_dir, mode: 0o700)
@@ -124,7 +124,7 @@ test('real tmux edit run from a session it closes saves the result and closes th
         wait.call('Choose projects')
         terminal.write(" j \r")
         Timeout.timeout(10) { sleep 0.05 until tmux.call('list-clients', '-F', '#S') == 'one' }
-        tmux.call('send-keys', '-t', '=one:shell', "#{RbConfig.ruby} #{ARCHON} w t edit", 'Enter')
+        tmux.call('send-keys', '-t', '=one:shell', "#{RbConfig.ruby} #{ARCHON} w t start", 'Enter')
         wait_for_pane.call('Choose projects')
         tmux.call('send-keys', '-t', '=one:shell', 'Space', 'j', 'Space', 'Enter')
         wait_for_pane.call('[y/N]')

@@ -214,7 +214,7 @@ test('VS Code CLI validates arguments and routes aliases and help without extern
       equal 0, run_archon(['w', 'vsc', help])[:status]
       equal run_archon(['workspaces', 'visual-studio-code', help]), run_archon(['w', 'vsc', help])
     end
-    [%w[vsc], %w[vsc kill], %w[vsc edit extra], %w[vsc start extra], %w[vsc stop extra], %w[vsc help extra]].each do |args|
+    [%w[vsc], %w[vsc kill], %w[vsc edit], %w[vsc start extra], %w[vsc stop extra], %w[vsc help extra]].each do |args|
       equal 2, run_archon(['w', *args])[:status]
     end
     equal 0, run_archon(%w[w vsc start])[:status]
@@ -509,37 +509,32 @@ test('start tags and saves its windows, skips open projects, and adds the rest a
 
     status, output, = capture { vsc_command(fixture, backend, ['start'], picker: vsc_start_picker(5, [a, b])) }
     equal 0, status
-    assert output.include?('All selected projects are already open.'), output
+    assert !output.include?('Opened') && !output.include?('Added'), output
     equal 2, vsc_code_calls(backend)
 
-    # The user moved the group; a different workspace choice does not start a second group.
+    # The user moved the group; start adds to it wherever it is instead of starting a second group.
     backend[:clients].drop(1).each { |client| client['workspace'] = { 'id' => 7, 'name' => '7' } }
     status, output, = capture { vsc_command(fixture, backend, ['start'], picker: vsc_start_picker(2, [a, b, c])) }
     equal 0, status
-    assert output.include?('Added 1 project to the open group; 2 already open.'), output
+    assert output.include?('Added 1 project to the open group.'), output
     equal 3, vsc_code_calls(backend)
     backend[:clients].drop(1).each do |client|
       equal %w[0x1 0x2 0x3], client['grouped']
       equal 7, client['workspace']['id']
     end
-    equal ['hyprctl', ['dispatch', 'hl.dsp.focus({ window = "address:0x3" })']], backend[:calls].last
+    equal ['hyprctl', ['dispatch', 'hl.dsp.focus({ window = "address:0x3" })']], backend[:calls][-2]
     assert backend[:calls].none? { |_, arguments| arguments.last.to_s.start_with?('o.workspaces.move_window(2') }
-    equal({ 'workspace' => 2, 'projects' => [a, b, c], 'windows' => { a => '0x1', b => '0x2', c => '0x3' } }, vsc_saved(fixture))
+    # The workspace choice is not asked for while a group is open, so the remembered one stays.
+    equal({ 'workspace' => 5, 'projects' => [a, b, c], 'windows' => { a => '0x1', b => '0x2', c => '0x3' } }, vsc_saved(fixture))
   end
 end
 
-test('a saved address whose window lacks the tag or is gone is not Archon\'s, so start opens a new group and edit does nothing') do
+test('a saved address whose window lacks the tag or is gone is not Archon\'s, so start opens a new group') do
   fixture do |fixture|
     a = vsc_project(fixture[:home], 'cloned/a')
     backend = vsc_hyprland
     saved = { 'workspace' => 4, 'projects' => [a], 'windows' => { a => '0xabc', File.join(fixture[:home], 'gone') => '0x99' } }
     Archon::WorkspaceProjects.save_selection(vsc_state_path(fixture), saved)
-    status, _, error = capture { vsc_command(fixture, backend, ['edit']) }
-    equal 1, status
-    assert error.include?('No Archon VS Code windows are running, so nothing changed. Use start to launch them.'), error
-    equal saved, vsc_saved(fixture)
-    equal 1, backend[:calls].length
-
     status, output, = capture { vsc_command(fixture, backend, ['start'], picker: vsc_start_picker(4, [a])) }
     equal 0, status
     assert output.include?('Opened 1 project in workspace 4.'), output
@@ -549,7 +544,7 @@ test('a saved address whose window lacks the tag or is gone is not Archon\'s, so
   end
 end
 
-test('VS Code edit pre-checks open windows, opens new tabs in the group and closes unchecked ones after confirmation') do
+test('VS Code start pre-checks open windows, opens new tabs in the group and closes unchecked ones after confirmation') do
   fixture do |fixture|
     a, b, c = %w[a b c].map { |name| vsc_project(fixture[:home], "cloned/#{name}") }
     backend = vsc_hyprland(group_workspaces: %w[5])
@@ -558,7 +553,7 @@ test('VS Code edit pre-checks open windows, opens new tabs in the group and clos
     calls = backend[:calls].length
 
     shown = []
-    status, output, = capture { vsc_command(fixture, backend, ['edit'], picker: listing_picker([a, c], shown), confirm: ->(_) { false }) }
+    status, output, = capture { vsc_command(fixture, backend, ['start'], picker: listing_picker([a, c], shown), confirm: ->(_) { false }) }
     equal 0, status
     assert output.include?('Cancelled. Nothing was changed.'), output
     equal [{ projects: [a, b, c], missing: [], checked: [a, b] }], shown
@@ -567,46 +562,62 @@ test('VS Code edit pre-checks open windows, opens new tabs in the group and clos
 
     labels = []
     status, output, = capture do
-      vsc_command(fixture, backend, ['edit'], picker: listing_picker([a, c], []), confirm: ->(list) { labels << list; true })
+      vsc_command(fixture, backend, ['start'], picker: listing_picker([a, c], []), confirm: ->(list) { labels << list; true })
     end
     equal 0, status
     equal [['cloned/b']], labels
-    assert output.include?('Opened 1 project in the open group.') && output.include?('Closed cloned/b'), output
+    assert output.include?('Added 1 project to the open group.') && output.include?('Closed cloned/b'), output
     equal ['0xabc', '0x1', '0x3'], backend[:clients].map { |client| client['address'] }
     equal %w[0x1 0x3], backend[:clients].last['grouped']
     equal({ 'workspace' => 5, 'projects' => [a, c], 'windows' => { a => '0x1', c => '0x3' } }, vsc_saved(fixture))
 
-    status, = capture { vsc_command(fixture, backend, ['edit'], picker: listing_picker([a, b, c], [])) }
+    status, = capture { vsc_command(fixture, backend, ['start'], picker: listing_picker([a, b, c], [])) }
     equal 0, status
     equal %w[0x1 0x3 0x4], backend[:clients].last['grouped']
     equal [a, b, c], vsc_saved(fixture)['projects']
   end
 end
 
-test('VS Code edit lists an open window whose folder is gone as missing and closes it only when unchecked') do
+test('VS Code start asks for the workspace only when no tracked window is open') do
+  fixture do |fixture|
+    a, b = %w[a b].map { |name| vsc_project(fixture[:home], "cloned/#{name}") }
+    backend = vsc_hyprland
+    asked = []
+    picker = lambda do |_, previous, workspace: false, **_|
+      asked << workspace
+      { 'workspace' => 3, 'projects' => previous.fetch('projects') | [a, b] }
+    end
+    equal 0, capture { vsc_command(fixture, backend, ['start'], picker: picker) }.first
+    equal 0, capture { vsc_command(fixture, backend, ['start'], picker: picker) }.first
+    equal [true, false], asked
+    equal [a, b], vsc_saved(fixture)['projects']
+  end
+end
+
+test('VS Code start lists an open window whose folder is gone as missing and closes it only when unchecked') do
   fixture do |fixture|
     a, b = %w[a b].map { |name| vsc_project(fixture[:home], "cloned/#{name}") }
     backend = vsc_hyprland
     capture { vsc_command(fixture, backend, ['start'], picker: vsc_start_picker(5, [a, b])) }
     FileUtils.rm_rf(a)
     shown = []
-    equal 0, capture { vsc_command(fixture, backend, ['edit'], picker: listing_picker([a, b], shown)) }.first
+    equal 0, capture { vsc_command(fixture, backend, ['start'], picker: listing_picker([a, b], shown)) }.first
     equal [{ projects: [a, b], missing: [a], checked: [a, b] }], shown
     equal [a, b], vsc_saved(fixture)['projects']
-    status, output, = capture { vsc_command(fixture, backend, ['edit'], picker: listing_picker([b], []), confirm: ->(_) { true }) }
+    status, output, = capture { vsc_command(fixture, backend, ['start'], picker: listing_picker([b], []), confirm: ->(_) { true }) }
     equal 0, status
     assert output.include?('Closed cloned/a'), output
     equal({ 'workspace' => 5, 'projects' => [b], 'windows' => { b => '0x2' } }, vsc_saved(fixture))
   end
 end
 
-test('VS Code edit reports a window that stays open and keeps it saved') do
+test('VS Code start reports a window that stays open and keeps it saved') do
   fixture do |fixture|
     a, b = %w[a b].map { |name| vsc_project(fixture[:home], "cloned/#{name}") }
     backend = vsc_hyprland(stuck: ['0x2'])
     capture { vsc_command(fixture, backend, ['start'], picker: vsc_start_picker(5, [a, b])) }
     status, _, error = capture do
-      VSC.edit_windows(vsc_state_path(fixture), home: fixture[:home], run: backend[:run], picker: listing_picker([], []),
+      VSC.start_windows(vsc_state_path(fixture), home: fixture[:home], run: backend[:run], picker: listing_picker([], []),
                                                 confirm: ->(_) { true }, launch: ->(*) { raise 'must not launch' }, timeout: 0)
     end
     equal 1, status
@@ -615,12 +626,12 @@ test('VS Code edit reports a window that stays open and keeps it saved') do
   end
 end
 
-test('VS Code edit keeps the windows that opened before a failure tracked and saved') do
+test('VS Code start keeps the windows that opened before a failure tracked and saved') do
   fixture do |fixture|
     a, b, c = %w[a b c].map { |name| vsc_project(fixture[:home], "cloned/#{name}") }
     backend = vsc_hyprland(launch_failure: 3, group_workspaces: %w[5])
     capture { vsc_command(fixture, backend, ['start'], picker: vsc_start_picker(5, [a])) }
-    status, _, error = capture { vsc_command(fixture, backend, ['edit'], picker: listing_picker([a, b, c], [])) }
+    status, _, error = capture { vsc_command(fixture, backend, ['start'], picker: listing_picker([a, b, c], [])) }
     equal 1, status
     assert error.include?('Failed to open VS Code windows: code --new-window'), error
     equal %w[0x1 0x2], backend[:clients].last['grouped']
@@ -628,7 +639,7 @@ test('VS Code edit keeps the windows that opened before a failure tracked and sa
   end
 end
 
-test('VS Code edit saves the expected result before closing, in case closing ends the command') do
+test('VS Code start saves the expected result before closing, in case closing ends the command') do
   fixture do |fixture|
     a, b = %w[a b].map { |name| vsc_project(fixture[:home], "cloned/#{name}") }
     backend = vsc_hyprland
@@ -638,19 +649,19 @@ test('VS Code edit saves the expected result before closing, in case closing end
       raise Interrupt if arguments.last.to_s.start_with?('hl.dsp.window.close')
       backend[:run].call(command, arguments)
     end
-    status, = capture { vsc_command(fixture, backend.merge(run: run), ['edit'], picker: listing_picker([a], []), confirm: ->(_) { true }) }
+    status, = capture { vsc_command(fixture, backend.merge(run: run), ['start'], picker: listing_picker([a], []), confirm: ->(_) { true }) }
     equal 130, status
     # The closing window stays tracked until it is gone, which a later read checks.
     equal({ 'workspace' => 5, 'projects' => [a], 'windows' => { a => '0x1', b => '0x2' } }, vsc_saved(fixture))
   end
 end
 
-test('VS Code edit that unchecks every open project opens the new ones in that group before closing the rest') do
+test('VS Code start that unchecks every open project opens the new ones in that group before closing the rest') do
   fixture do |fixture|
     a, b, c = %w[a b c].map { |name| vsc_project(fixture[:home], "cloned/#{name}") }
     backend = vsc_hyprland(group_workspaces: %w[5])
     capture { vsc_command(fixture, backend, ['start'], picker: vsc_start_picker(5, [a, b])) }
-    status, output, = capture { vsc_command(fixture, backend, ['edit'], picker: listing_picker([c], []), confirm: ->(_) { true }) }
+    status, output, = capture { vsc_command(fixture, backend, ['start'], picker: listing_picker([c], []), confirm: ->(_) { true }) }
     equal 0, status
     assert output.include?('Closed cloned/a') && output.include?('Closed cloned/b'), output
     equal ['0xabc', '0x3'], backend[:clients].map { |client| client['address'] }
@@ -698,7 +709,7 @@ test('saved windows of an invalid shape are rejected without changing the file')
       File.write(vsc_state_path(fixture).tap { |path| FileUtils.mkdir_p(File.dirname(path)) },
                  JSON.generate({ 'workspace' => 1, 'projects' => [], 'windows' => windows }))
       before = File.read(vsc_state_path(fixture))
-      %w[edit start stop].each do |action|
+      %w[start stop].each do |action|
         backend = vsc_hyprland
         status, _, error = capture { vsc_command(fixture, backend, [action]) }
         equal 1, status

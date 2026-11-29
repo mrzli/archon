@@ -54,7 +54,12 @@ test('terminal backends share discovery and remember selections independently fr
     first = workspace_directory(fixture, 'cloned/one')
     second = workspace_directory(fixture)
     state_root = File.join(fixture[:root], 'custom-state')
-    context = { home: fixture[:home], state_home: state_root }
+    ENV['TMW_TMUX_STATE'] = File.join(fixture[:root], 'tmux')
+    herdr_state = File.join(fixture[:root], 'herdr-state.json')
+    File.write(herdr_state, JSON.generate(running: false, workspaces: [], calls: [], next_id: 0, attachments: 0))
+    ENV['HERDR_TEST_STATE'] = herdr_state
+    context = { home: fixture[:home], state_home: state_root, environment: {}, tty: false }
+    runners = { 'tmux' => Archon::WorkspacesTmux.method(:run_workspaces_tmux), 'herdr' => Archon::WorkspacesHerdr.method(:run_workspaces_herdr) }
     seen = []
     %w[tmux herdr].each_with_index do |backend, index|
       project = [first, second][index]
@@ -63,9 +68,9 @@ test('terminal backends share discovery and remember selections independently fr
         seen << [backend, paths, previous, home]
         { 'projects' => [project] }
       end
-      equal [project], Archon::Workspaces.select_projects(backend, **context, picker: picker)
+      equal 0, runners.fetch(backend).call(['start'], **context, picker: picker)
       state_path = File.join(state_root, 'archon/workspaces', "#{backend}.json")
-      equal({ 'projects' => [project] }, Projects.load_selection(state_path))
+      equal [project], Projects.load_selection(state_path).fetch('projects')
       equal 0o600, File.stat(state_path).mode & 0o777
       equal 1, Dir.children(File.dirname(state_path)).count { |name| name == "#{backend}.json" }
     end
@@ -76,10 +81,12 @@ test('terminal backends share discovery and remember selections independently fr
       equal fixture[:home], home
     end
     assert !File.exist?(File.join(state_root, 'archon/workspaces/visual-studio-code.json'))
+    # With the session gone, the remembered selection is pre-checked again.
+    FileUtils.rm_rf(File.join(fixture[:root], 'tmux'))
     restored = nil
-    equal [], Archon::Workspaces.select_projects('tmux', **context, picker: ->(_, previous, **_) { restored = previous; { 'projects' => [] } })
+    equal 0, Archon::WorkspacesTmux.run_workspaces_tmux(['start'], **context, picker: ->(_, previous, **_) { restored = previous; { 'projects' => [] } })
     equal({ 'projects' => [first] }, restored)
-    equal({ 'projects' => [] }, Projects.load_selection(File.join(state_root, 'archon/workspaces/tmux.json')))
+    equal [], Projects.load_selection(File.join(state_root, 'archon/workspaces/tmux.json')).fetch('projects')
   end
 end
 

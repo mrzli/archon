@@ -31,10 +31,10 @@ archon drives <eject|list>
 archon projects <command> [options]
 archon projects libs <build|graph>
 archon setup
-archon workspaces herdr <edit|kill|restart|start|stop> [options]
+archon workspaces herdr <kill|restart|start|stop> [options]
 archon workspaces list
-archon workspaces tmux <edit|kill|restart|start|stop> [options]
-archon workspaces visual-studio-code <edit|start|stop>
+archon workspaces tmux <kill|restart|start|stop> [options]
+archon workspaces visual-studio-code <start|stop>
 ```
 
 `arc` is an exact alias for `archon`, so `arc projects status` and

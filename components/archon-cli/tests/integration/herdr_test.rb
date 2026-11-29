@@ -148,7 +148,7 @@ test('real Herdr restart from inside a pane reattaches the terminal that started
   end
 end
 
-test('real Herdr edit closes only the unchecked workspace and leaves other and unmanaged workspaces open') do
+test('real Herdr start closes only the unchecked workspace and leaves other and unmanaged workspaces open') do
   fixture do |fixture|
     File.symlink('/usr/bin/herdr', File.join(fixture[:bin], 'herdr'))
     ENV['XDG_RUNTIME_DIR'] = File.join(fixture[:root], 'runtime')
@@ -165,7 +165,7 @@ test('real Herdr edit closes only the unchecked workspace and leaves other and u
       equal 0, Archon::WorkspacesHerdr.run_workspaces_herdr(['start'], **context, picker: workspace_picker(projects))
       Archon::Herdr.request('archon', ['workspace', 'create', '--cwd', projects.first, '--label', 'unmanaged', '--no-focus'], capture)
       shown = []
-      equal 0, Archon::WorkspacesHerdr.run_workspaces_herdr(['edit'], **context, picker: recording_picker([projects.last], shown),
+      equal 0, Archon::WorkspacesHerdr.run_workspaces_herdr(['start'], **context, picker: recording_picker([projects.last], shown),
                                                             confirm: ->(_) { true })
       equal [projects], shown
       equal %w[two unmanaged], labels.call

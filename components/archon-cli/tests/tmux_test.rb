@@ -257,7 +257,7 @@ test('tmux reattaches after a restart closes the attached client') do
   end
 end
 
-def tmux_edit_fixture
+def tmux_sync_fixture
   fixture do |fixture|
     projects = %w[cloned/a cloned/b cloned/c].map { |relative| workspace_directory(fixture, relative) }
     ENV['TMW_TMUX_STATE'] = File.join(fixture[:root], 'tmux')
@@ -274,13 +274,13 @@ def tmux_sessions
   Dir.children(File.join(ENV['TMW_TMUX_STATE'], 'sessions')).sort
 end
 
-test('tmux edit pre-checks open projects, opens and closes after confirmation, and saves the open set') do
-  tmux_edit_fixture do |_, projects, context, selection_path|
+test('tmux start pre-checks open projects, opens and closes after confirmation, and saves the open set') do
+  tmux_sync_fixture do |_, projects, context, selection_path|
     a, b, c = projects
     Archon::WorkspaceProjects.save_selection(selection_path, { 'projects' => [a] })
     shown = []
     asked = []
-    equal 0, Tmux.run_workspaces_tmux(%w[edit --ai codex], **context, picker: recording_picker([b, c], shown),
+    equal 0, Tmux.run_workspaces_tmux(%w[start --ai codex], **context, picker: recording_picker([b, c], shown),
                                       confirm: ->(labels) { asked << labels; true })
     equal [[a, b]], shown
     equal [['cloned/a']], asked
@@ -288,41 +288,72 @@ test('tmux edit pre-checks open projects, opens and closes after confirmation, a
     equal [b, c], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
     equal 'codex', File.readlines(File.join(ENV['TMW_TMUX_STATE'], 'sessions/c/windows')).last.split("\t").first
     calls = File.read(File.join(ENV['TMW_TMUX_STATE'], 'calls'))
-    assert !calls.include?('attach-session') && !calls.include?('switch-client'), 'edit changed the view'
-    equal 0, Tmux.run_workspaces_tmux(['edit'], **context, picker: recording_picker([b, c], shown), confirm: no_confirmation)
+    assert !calls.include?('attach-session') && !calls.include?('switch-client'), 'start changed the view'
+    equal 0, Tmux.run_workspaces_tmux(['start'], **context, picker: recording_picker([b, c], shown), confirm: no_confirmation)
     equal [b, c], shown.last
     equal %w[b c unmanaged], tmux_sessions
   end
 end
 
-test('tmux edit opens without confirmation, closes everything on request and leaves unmanaged sessions') do
-  tmux_edit_fixture do |_, projects, context, selection_path|
-    equal 0, Tmux.run_workspaces_tmux(['edit'], **context, picker: recording_picker(projects, []), confirm: no_confirmation)
+test('tmux start opens without confirmation, closes everything on request and leaves unmanaged sessions') do
+  tmux_sync_fixture do |_, projects, context, selection_path|
+    equal 0, Tmux.run_workspaces_tmux(['start'], **context, picker: recording_picker(projects, []), confirm: no_confirmation)
     equal %w[a b c unmanaged], tmux_sessions
-    equal 0, Tmux.run_workspaces_tmux(['edit'], **context, picker: recording_picker([], []), confirm: ->(_) { true })
+    equal 0, Tmux.run_workspaces_tmux(['start'], **context, picker: recording_picker([], []), confirm: ->(_) { true })
     equal %w[unmanaged], tmux_sessions
     equal [], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
   end
 end
 
-test('tmux edit declined confirmation, cancellation and an absent server change nothing') do
-  tmux_edit_fixture do |_, projects, context, selection_path|
+test('tmux start declined confirmation and cancellation change nothing') do
+  tmux_sync_fixture do |_, projects, context, selection_path|
     saved = File.read(selection_path)
-    equal 0, Tmux.run_workspaces_tmux(['edit'], **context, picker: recording_picker([projects[2]], []), confirm: ->(_) { false })
-    equal 0, Tmux.run_workspaces_tmux(['edit'], **context, picker: recording_picker(nil, []), confirm: no_confirmation)
+    equal 0, Tmux.run_workspaces_tmux(['start'], **context, picker: recording_picker([projects[2]], []), confirm: ->(_) { false })
+    equal 0, Tmux.run_workspaces_tmux(['start'], **context, picker: recording_picker(nil, []), confirm: no_confirmation)
     equal %w[a b unmanaged], tmux_sessions
-    equal saved, File.read(selection_path)
-    FileUtils.rm_rf(File.join(ENV['TMW_TMUX_STATE'], 'sessions'))
-    picker = ->(*_, **_) { raise 'must not pick' }
-    status, _, error = capture { Tmux.run_workspaces_tmux(['edit'], **context, picker: picker, confirm: no_confirmation) }
-    equal 1, status
-    assert error.include?('Use start'), error
     equal saved, File.read(selection_path)
   end
 end
 
-test('tmux edit reports a failed close, keeps that project and continues') do
-  tmux_edit_fixture do |_, projects, context, selection_path|
+test('tmux start pre-checks the saved selection and creates the sessions when no server is running') do
+  tmux_sync_fixture do |_, projects, context, selection_path|
+    a, b, c = projects
+    FileUtils.rm_rf(File.join(ENV['TMW_TMUX_STATE'], 'sessions'))
+    shown = []
+    equal 0, Tmux.run_workspaces_tmux(['start'], **context, picker: recording_picker([a, c], shown), confirm: no_confirmation)
+    equal [[a, b]], shown
+    equal %w[a c], tmux_sessions
+    equal [a, c], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
+  end
+end
+
+test('tmux start attaches after syncing outside tmux, to the first checked project, and not after a failure') do
+  tmux_sync_fixture do |_, projects, context, _|
+    _, b, c = projects
+    attached = []
+    run = lambda do |command, arguments, **options|
+      next attached.push(arguments.last) && 0 if arguments.first == 'attach-session'
+      Workspaces.run_command(command, arguments, **options)
+    end
+    equal 0, Tmux.run_workspaces_tmux(['start'], **context.merge(tty: true), run: run, picker: recording_picker([c, b], []), confirm: ->(_) { true })
+    equal ['=c'], attached
+    equal %w[b c unmanaged], tmux_sessions
+    equal 0, Tmux.run_workspaces_tmux(['start'], **context.merge(tty: true), run: run, picker: recording_picker([c, b], []), confirm: no_confirmation)
+    equal %w[=c =c], attached
+    failing = lambda do |command, arguments, **options|
+      next 1 if arguments.first == 'kill-session'
+      run.call(command, arguments, **options)
+    end
+    status, = capture do
+      Tmux.run_workspaces_tmux(['start'], **context.merge(tty: true), run: failing, picker: recording_picker([c], []), confirm: ->(_) { true })
+    end
+    equal 1, status
+    equal 2, attached.length
+  end
+end
+
+test('tmux start reports a failed close, keeps that project and continues') do
+  tmux_sync_fixture do |_, projects, context, selection_path|
     calls = []
     real = Archon::Workspaces.method(:run_command)
     run = lambda do |command, arguments, **options|
@@ -330,7 +361,7 @@ test('tmux edit reports a failed close, keeps that project and continues') do
       arguments == %w[kill-session -t =a] ? 1 : real.call(command, arguments, **options)
     end
     status, = capture do
-      Tmux.run_workspaces_tmux(['edit'], **context, run: run, picker: recording_picker([], []), confirm: ->(_) { true })
+      Tmux.run_workspaces_tmux(['start'], **context, run: run, picker: recording_picker([], []), confirm: ->(_) { true })
     end
     equal 1, status
     equal [%w[kill-session -t =a], %w[kill-session -t =b]], calls.select { |arguments| arguments.first == 'kill-session' }
@@ -339,18 +370,18 @@ test('tmux edit reports a failed close, keeps that project and continues') do
   end
 end
 
-test('tmux edit reports a project whose session name is taken, opens and closes the rest, and saves the result') do
-  tmux_edit_fixture do |_, projects, context, selection_path|
+test('tmux start reports a project whose session name is taken, opens and closes the rest, and saves the result') do
+  tmux_sync_fixture do |_, projects, context, selection_path|
     _, b, c = projects
     # An unmanaged session holds the name that project c needs.
     FileUtils.mkdir_p(File.join(ENV['TMW_TMUX_STATE'], 'sessions', 'c'))
     status, _, error = capture do
-      Tmux.run_workspaces_tmux(['edit'], **context, picker: recording_picker([b, c], []), confirm: ->(_) { true })
+      Tmux.run_workspaces_tmux(['start'], **context, picker: recording_picker([b, c], []), confirm: ->(_) { true })
     end
     equal 1, status
     assert error.include?('cloned/c') && error.include?('not managed by Archon'), error
     equal %w[b c unmanaged], tmux_sessions
-    assert !File.exist?(File.join(ENV['TMW_TMUX_STATE'], 'sessions/c/managed')), 'edit took over the unmanaged session'
+    assert !File.exist?(File.join(ENV['TMW_TMUX_STATE'], 'sessions/c/managed')), 'start took over the unmanaged session'
     equal [b], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
   end
 end
@@ -361,8 +392,8 @@ def tmux_inside_session(context, session)
   context.merge(environment: { 'TMUX' => '/tmp/fake,1,0', 'TMUX_PANE' => '%1' })
 end
 
-test('tmux edit run from a session it closes saves the result before closing that session last') do
-  tmux_edit_fixture do |_, _, context, selection_path|
+test('tmux start run from a session it closes saves the result before closing that session last') do
+  tmux_sync_fixture do |_, _, context, selection_path|
     real = Archon::Workspaces.method(:run_command)
     kills = []
     run = lambda do |command, arguments, **options|
@@ -372,7 +403,7 @@ test('tmux edit run from a session it closes saves the result before closing tha
       real.call(command, arguments, **options)
     end
     _, output, = capture do
-      equal 0, Tmux.run_workspaces_tmux(['edit'], **tmux_inside_session(context, 'a'), run: run,
+      equal 0, Tmux.run_workspaces_tmux(['start'], **tmux_inside_session(context, 'a'), run: run,
                                         picker: recording_picker([], []), confirm: ->(_) { true })
     end
     equal ['=b', '=a'], kills.map(&:first)
@@ -382,12 +413,12 @@ test('tmux edit run from a session it closes saves the result before closing tha
   end
 end
 
-test('tmux edit keeps the calling session saved when closing it fails') do
-  tmux_edit_fixture do |_, projects, context, selection_path|
+test('tmux start keeps the calling session saved when closing it fails') do
+  tmux_sync_fixture do |_, projects, context, selection_path|
     real = Archon::Workspaces.method(:run_command)
     run = ->(command, arguments, **options) { arguments == %w[kill-session -t =a] ? 1 : real.call(command, arguments, **options) }
     status, = capture do
-      Tmux.run_workspaces_tmux(['edit'], **tmux_inside_session(context, 'a'), run: run,
+      Tmux.run_workspaces_tmux(['start'], **tmux_inside_session(context, 'a'), run: run,
                                picker: recording_picker([], []), confirm: ->(_) { true })
     end
     equal 1, status
@@ -396,32 +427,32 @@ test('tmux edit keeps the calling session saved when closing it fails') do
   end
 end
 
-test('tmux edit lists an open project whose folder is gone as missing, keeps it while checked and closes it when unchecked') do
-  tmux_edit_fixture do |_, projects, context, selection_path|
+test('tmux start lists an open project whose folder is gone as missing, keeps it while checked and closes it when unchecked') do
+  tmux_sync_fixture do |_, projects, context, selection_path|
     a, b, c = projects
     FileUtils.rm_rf([a, c])
     shown = []
-    equal 0, Tmux.run_workspaces_tmux(['edit'], **context, picker: listing_picker([a, b], shown), confirm: no_confirmation)
+    equal 0, Tmux.run_workspaces_tmux(['start'], **context, picker: listing_picker([a, b], shown), confirm: no_confirmation)
     equal [{ projects: [a, b], missing: [a], checked: [a, b] }], shown
     equal %w[a b unmanaged], tmux_sessions
     equal [a, b], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
     asked = []
-    equal 0, Tmux.run_workspaces_tmux(['edit'], **context, picker: listing_picker([b], shown), confirm: ->(labels) { asked << labels; true })
+    equal 0, Tmux.run_workspaces_tmux(['start'], **context, picker: listing_picker([b], shown), confirm: ->(labels) { asked << labels; true })
     equal [['cloned/a']], asked
     equal %w[b unmanaged], tmux_sessions
     equal [b], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
-    equal 0, Tmux.run_workspaces_tmux(['edit'], **context, picker: listing_picker([b], shown), confirm: no_confirmation)
+    equal 0, Tmux.run_workspaces_tmux(['start'], **context, picker: listing_picker([b], shown), confirm: no_confirmation)
     equal({ projects: [b], missing: [], checked: [b] }, shown.last)
   end
 end
 
-test('tmux edit rejects newly checked projects whose session names conflict before changing anything') do
-  tmux_edit_fixture do |fixture, projects, context, selection_path|
+test('tmux start rejects newly checked projects whose session names conflict before changing anything') do
+  tmux_sync_fixture do |fixture, projects, context, selection_path|
     _, b, c = projects
     other = workspace_directory(fixture, 'personal/owner/c')
     saved = File.read(selection_path)
     status, _, error = capture do
-      Tmux.run_workspaces_tmux(['edit'], **context, picker: recording_picker([b, c, other], []), confirm: no_confirmation)
+      Tmux.run_workspaces_tmux(['start'], **context, picker: recording_picker([b, c, other], []), confirm: no_confirmation)
     end
     equal 1, status
     assert error.include?('conflicts between projects'), error

@@ -1,8 +1,6 @@
 # Herdr workspaces command
 
 ```bash
-archon workspaces herdr edit
-archon workspaces herdr edit --ai codex
 archon workspaces herdr start
 archon workspaces herdr start --ai codex
 archon workspaces herdr stop
@@ -12,17 +10,40 @@ archon workspaces herdr kill
 archon workspaces herdr --help
 ```
 
-Start chooses projects using the [shared project checklist](../README.md) and
-gives each one a workspace labelled with the project folder name. Same-named
-projects get separate workspaces. Workspace IDs are remembered in
+Start makes the open workspaces match a [shared project checklist](../README.md)
+and gives each newly checked project a workspace labelled with the project
+folder name, with the default tabs and the `--ai` tool. Same-named projects get
+separate workspaces. Workspace IDs are remembered in
 `${XDG_STATE_HOME:-~/.local/state}/archon/workspaces/herdr.json`; keep this file
 so later starts reuse the same workspaces. A workspace you renamed gets its
 folder name back.
 
+While the `archon` session is running, the checklist pre-checks the projects
+that have a workspace now. Otherwise it pre-checks the remembered selection.
+On Enter, start launches the session when needed, opens newly checked
+projects, and closes unchecked ones. Workspaces that Archon did not create are
+not shown and are never closed. Escape or Ctrl+C in the checklist cancels.
+
+Before closing anything, start lists the projects it will close and asks
+`[y/N]`. Answering anything else closes and opens nothing. Opening alone needs
+no confirmation. When start launches a session that restores saved workspaces,
+the unchecked ones among them are closed after the same confirmation. The
+resulting projects are saved, so restart brings back the same set.
+
+An open workspace whose project folder no longer exists is listed pre-checked
+and marked `(missing)`. Unchecking it closes it, with the same confirmation.
+Leaving it checked keeps it open as it is, and it stays in the saved projects
+while it is open. Start never creates a workspace for a missing folder. A
+workspace you renamed is not listed once its folder is gone, because Archon can
+no longer tell it from one it did not create.
+
 Repeated starts preserve existing workspaces and relaunch the AI tool in its
 single-pane tab when only a bash prompt is running there.
 Running programs and native agent restores are left alone. Failed creations roll
-back their new resources, and later projects are still attempted.
+back their new resources, and later projects are still attempted. A project
+that fails is reported, start continues with the others, and exits with
+status 1. When start runs inside a workspace that it closes, it saves the
+result first and closes that workspace last, which also ends start.
 
 Interactive starts outside Herdr attach in the current terminal and focus the
 first selected project. Inside Herdr, the current view is preserved.
@@ -30,33 +51,6 @@ first selected project. Inside Herdr, the current view is preserved.
 Everything runs in the dedicated Herdr session `archon`; start launches its
 server when needed, first waiting up to 10 seconds for a session that is still
 shutting down. Other Herdr sessions are unaffected.
-
-## Edit
-
-Edit changes which projects have an open workspace without attaching or
-changing your view. It shows the [shared project checklist](../README.md) with
-the projects that currently have a workspace pre-checked, not the saved
-selection. On Enter, newly checked projects get workspaces with the default
-tabs and `--ai` tool, and unchecked ones have their workspaces closed.
-
-Before closing anything, edit lists the projects it will close and asks
-`[y/N]`. Answering anything else closes and opens nothing. Opening alone needs
-no confirmation. Escape or Ctrl+C in the checklist cancels. The resulting
-projects are saved, so restart brings back the same set. Workspaces that Archon
-did not create are not shown and are never closed.
-
-An open workspace whose project folder no longer exists is listed pre-checked
-and marked `(missing)`. Unchecking it closes it, with the same confirmation.
-Leaving it checked keeps it open as it is, and it stays in the saved projects
-while it is open. Edit never creates a workspace for a missing folder. A
-workspace you renamed is not listed once its folder is gone, because Archon can
-no longer tell it from one it did not create.
-
-When the `archon` session is not running, edit changes nothing, says so, and
-exits with status 1. Use start to launch it. If a project fails, edit reports
-it, continues with the others, and exits with status 1.
-When edit runs inside a workspace that it closes, it saves the result first and
-closes that workspace last, which also ends edit.
 
 ## Stop
 

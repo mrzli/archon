@@ -139,7 +139,7 @@ test('Herdr uses exact folder labels and remembers distinct IDs for same-named p
     equal 2, ids.uniq.length
     selection_path = Archon::WorkspaceProjects.selection_path('herdr', home: fixture[:home], state_home: ENV['XDG_STATE_HOME'])
     equal projects.zip(ids).to_h, JSON.parse(File.read(selection_path))['workspace_ids']
-    equal 0, Herdr.run_workspaces_herdr(['start'], **context.merge(picker: workspace_picker([projects.last]), tty: true))
+    equal 0, Herdr.run_workspaces_herdr(['start'], **context.merge(picker: workspace_picker(projects.reverse), tty: true))
     equal ids.last, herdr_state(path)['focused']
     equal 0, Herdr.run_workspaces_herdr(['stop'], **context)
     equal 0, Herdr.run_workspaces_herdr(['start'], **context.merge(picker: workspace_picker(projects.reverse)))
@@ -191,12 +191,12 @@ end
 test('Herdr picker cancellation, empty discovery and empty selections do not start a server') do
   herdr_fixture do |fixture, path|
     operation = ->(*_, **_) { raise 'must not operate on backend' }
-    context = { home: fixture[:home], capture: operation, start_server: operation }
+    context = { home: fixture[:home], start_server: operation }
     equal 0, Herdr.run_workspaces_herdr(['start'], **context, picker: operation)
     workspace_directory(fixture)
     equal 0, Herdr.run_workspaces_herdr(['start'], **context, picker: ->(*_, **_) { nil })
     equal 0, Herdr.run_workspaces_herdr(['start'], **context, picker: workspace_picker([]))
-    equal [], herdr_state(path)['calls']
+    assert herdr_state(path)['calls'].none? { |call| call == ['server'] || call.first == 'workspace' }, 'a backend change was made'
   end
 end
 
@@ -450,7 +450,7 @@ test('Herdr reattaches after a restart closes the attached client and records re
   end
 end
 
-def herdr_edit_fixture
+def herdr_sync_fixture
   herdr_fixture do |fixture, path|
     projects = %w[cloned/a cloned/b cloned/c].map { |relative| workspace_directory(fixture, relative) }
     context = { home: fixture[:home], environment: {}, tty: false }
@@ -468,15 +468,15 @@ def herdr_labels(path)
   herdr_state(path)['workspaces'].map { |workspace| workspace['label'] }
 end
 
-test('Herdr edit pre-checks open projects, opens and closes after confirmation, and saves the open set') do
-  herdr_edit_fixture do |_, path, projects, context, selection_path|
+test('Herdr start pre-checks open projects, opens and closes after confirmation, and saves the open set') do
+  herdr_sync_fixture do |_, path, projects, context, selection_path|
     a, b, c = projects
     saved = Archon::WorkspaceProjects.load_selection(selection_path)
     Archon::WorkspaceProjects.save_selection(selection_path, saved.merge('projects' => [a]))
     shown = []
     asked = []
     calls_before = herdr_state(path)['calls'].length
-    equal 0, Herdr.run_workspaces_herdr(%w[edit --ai codex], **context, picker: recording_picker([b, c], shown),
+    equal 0, Herdr.run_workspaces_herdr(%w[start --ai codex], **context, picker: recording_picker([b, c], shown),
                                         confirm: ->(labels) { asked << labels; true })
     equal [[a, b]], shown
     equal [['cloned/a']], asked
@@ -484,22 +484,22 @@ test('Herdr edit pre-checks open projects, opens and closes after confirmation, 
     equal %w[b unmanaged c], herdr_labels(path)
     equal %w[shell codex], state['workspaces'].last['tabs'].map { |tab| tab['label'] }
     calls = state['calls'].drop(calls_before)
-    assert calls.none? { |call| call.first(2) == %w[workspace focus] || call == ['server'] || call.empty? }, 'edit changed the view'
+    assert calls.none? { |call| call.first(2) == %w[workspace focus] || call == ['server'] || call.empty? }, 'start changed the view'
     equal 0, state['attachments']
     saved = Archon::WorkspaceProjects.load_selection(selection_path)
     equal [b, c], saved['projects']
     equal [b, c], saved['workspace_ids'].keys
-    equal 0, Herdr.run_workspaces_herdr(['edit'], **context, picker: recording_picker([b, c], shown), confirm: no_confirmation)
+    equal 0, Herdr.run_workspaces_herdr(['start'], **context, picker: recording_picker([b, c], shown), confirm: no_confirmation)
     equal [b, c], shown.last
     equal %w[b unmanaged c], herdr_labels(path)
   end
 end
 
-test('Herdr edit opens without confirmation and closing everything saves an empty selection') do
-  herdr_edit_fixture do |_, path, projects, context, selection_path|
-    equal 0, Herdr.run_workspaces_herdr(['edit'], **context, picker: recording_picker(projects, []), confirm: no_confirmation)
+test('Herdr start opens without confirmation and closing everything saves an empty selection') do
+  herdr_sync_fixture do |_, path, projects, context, selection_path|
+    equal 0, Herdr.run_workspaces_herdr(['start'], **context, picker: recording_picker(projects, []), confirm: no_confirmation)
     equal %w[a b unmanaged c], herdr_labels(path)
-    equal 0, Herdr.run_workspaces_herdr(['edit'], **context, picker: recording_picker([], []), confirm: ->(_) { true })
+    equal 0, Herdr.run_workspaces_herdr(['start'], **context, picker: recording_picker([], []), confirm: ->(_) { true })
     equal ['unmanaged'], herdr_labels(path)
     saved = Archon::WorkspaceProjects.load_selection(selection_path)
     equal [], saved['projects']
@@ -507,30 +507,39 @@ test('Herdr edit opens without confirmation and closing everything saves an empt
   end
 end
 
-test('Herdr edit declined confirmation, cancellation and a stopped session change nothing') do
-  herdr_edit_fixture do |_, path, projects, context, selection_path|
+test('Herdr start declined confirmation and cancellation change nothing') do
+  herdr_sync_fixture do |_, path, projects, context, selection_path|
     saved = File.read(selection_path)
     before = herdr_state(path)['workspaces']
-    equal 0, Herdr.run_workspaces_herdr(['edit'], **context, picker: recording_picker([projects[2]], []), confirm: ->(_) { false })
-    equal 0, Herdr.run_workspaces_herdr(['edit'], **context, picker: recording_picker(nil, []), confirm: no_confirmation)
+    equal 0, Herdr.run_workspaces_herdr(['start'], **context, picker: recording_picker([projects[2]], []), confirm: ->(_) { false })
+    equal 0, Herdr.run_workspaces_herdr(['start'], **context, picker: recording_picker(nil, []), confirm: no_confirmation)
     equal before, herdr_state(path)['workspaces']
-    equal saved, File.read(selection_path)
-    update_herdr_state(path) { |state| state['running'] = false }
-    calls = herdr_state(path)['calls'].length
-    picker = ->(*_, **_) { raise 'must not pick' }
-    status, _, error = capture { Herdr.run_workspaces_herdr(['edit'], **context, picker: picker, confirm: no_confirmation) }
-    equal 1, status
-    assert error.include?('Use start'), error
-    equal [%w[session list --json]], herdr_state(path)['calls'].drop(calls)
     equal saved, File.read(selection_path)
   end
 end
 
-test('Herdr edit reports a failed close, keeps that project open and continues') do
-  herdr_edit_fixture do |_, path, projects, context, selection_path|
+test('Herdr start pre-checks the saved selection and launches the server when no session is running') do
+  herdr_sync_fixture do |_, path, projects, context, selection_path|
+    a, b, c = projects
+    update_herdr_state(path) { |state| state['running'] = false }
+    shown = []
+    asked = []
+    equal 0, Herdr.run_workspaces_herdr(['start'], **context, picker: recording_picker([a, c], shown),
+                                        confirm: ->(labels) { asked << labels; true })
+    equal [[a, b]], shown
+    assert herdr_state(path)['calls'].include?(['server']), 'server was not launched'
+    # The restarted server restores the saved workspaces, so the unchecked one closes after confirmation.
+    equal [['cloned/b']], asked
+    equal %w[a unmanaged c], herdr_labels(path)
+    equal [a, c], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
+  end
+end
+
+test('Herdr start reports a failed close, keeps that project open and continues') do
+  herdr_sync_fixture do |_, path, projects, context, selection_path|
     update_herdr_state(path) { |state| state['failure'] = { 'prefix' => %w[workspace close], 'remaining' => 1 } }
     status, = capture do
-      Herdr.run_workspaces_herdr(['edit'], **context, picker: recording_picker([], []), confirm: ->(_) { true })
+      Herdr.run_workspaces_herdr(['start'], **context, picker: recording_picker([], []), confirm: ->(_) { true })
     end
     equal 1, status
     equal %w[a unmanaged], herdr_labels(path)
@@ -540,12 +549,12 @@ test('Herdr edit reports a failed close, keeps that project open and continues')
   end
 end
 
-test('Herdr edit requires an interactive terminal and rejects invalid options') do
-  herdr_edit_fixture do |_, path, _, context, _|
-    status, _, error = capture { Herdr.run_workspaces_herdr(['edit'], **context, confirm: no_confirmation) }
+test('Herdr start requires an interactive terminal and rejects invalid options') do
+  herdr_sync_fixture do |_, path, _, context, _|
+    status, _, error = capture { Herdr.run_workspaces_herdr(['start'], **context, confirm: no_confirmation) }
     equal 1, status
     assert error.include?('interactive terminal'), error
-    equal 2, Herdr.run_workspaces_herdr(%w[edit --ai unknown], **context, picker: ->(*_, **_) { raise 'no' })
+    equal 2, Herdr.run_workspaces_herdr(%w[start --ai unknown], **context, picker: ->(*_, **_) { raise 'no' })
     equal %w[a b unmanaged], herdr_labels(path)
   end
 end
@@ -554,8 +563,8 @@ def herdr_inside_workspace(context, workspace_id)
   context.merge(environment: { 'HERDR_ENV' => '1', 'HERDR_WORKSPACE_ID' => workspace_id })
 end
 
-test('Herdr edit run from a workspace it closes saves the result before closing that workspace last') do
-  herdr_edit_fixture do |_, path, projects, context, selection_path|
+test('Herdr start run from a workspace it closes saves the result before closing that workspace last') do
+  herdr_sync_fixture do |_, path, projects, context, selection_path|
     ids = Archon::WorkspaceProjects.load_selection(selection_path)['workspace_ids']
     real = Archon::Workspaces.method(:capture_command)
     closes = []
@@ -567,7 +576,7 @@ test('Herdr edit run from a workspace it closes saves the result before closing 
       real.call(command, arguments)
     end
     _, output, = capture do
-      equal 0, Herdr.run_workspaces_herdr(['edit'], **herdr_inside_workspace(context, ids.fetch(projects[0])), capture: capture_command,
+      equal 0, Herdr.run_workspaces_herdr(['start'], **herdr_inside_workspace(context, ids.fetch(projects[0])), capture: capture_command,
                                           picker: recording_picker([], []), confirm: ->(_) { true })
     end
     equal [ids.fetch(projects[1]), ids.fetch(projects[0])], closes.map(&:first)
@@ -577,8 +586,8 @@ test('Herdr edit run from a workspace it closes saves the result before closing 
   end
 end
 
-test('Herdr edit keeps the calling workspace saved when closing it fails') do
-  herdr_edit_fixture do |_, path, projects, context, selection_path|
+test('Herdr start keeps the calling workspace saved when closing it fails') do
+  herdr_sync_fixture do |_, path, projects, context, selection_path|
     ids = Archon::WorkspaceProjects.load_selection(selection_path)['workspace_ids']
     real = Archon::Workspaces.method(:capture_command)
     capture_command = lambda do |command, arguments|
@@ -586,7 +595,7 @@ test('Herdr edit keeps the calling workspace saved when closing it fails') do
       real.call(command, arguments)
     end
     status, = capture do
-      Herdr.run_workspaces_herdr(['edit'], **herdr_inside_workspace(context, ids.fetch(projects[0])), capture: capture_command,
+      Herdr.run_workspaces_herdr(['start'], **herdr_inside_workspace(context, ids.fetch(projects[0])), capture: capture_command,
                                  picker: recording_picker([], []), confirm: ->(_) { true })
     end
     equal 1, status
@@ -597,29 +606,29 @@ test('Herdr edit keeps the calling workspace saved when closing it fails') do
   end
 end
 
-test('Herdr edit lists an open project whose folder is gone as missing, keeps it while checked and closes it when unchecked') do
-  herdr_edit_fixture do |_, path, projects, context, selection_path|
+test('Herdr start lists an open project whose folder is gone as missing, keeps it while checked and closes it when unchecked') do
+  herdr_sync_fixture do |_, path, projects, context, selection_path|
     a, b, c = projects
     FileUtils.rm_rf([a, c])
     shown = []
-    equal 0, Herdr.run_workspaces_herdr(['edit'], **context, picker: listing_picker([a, b], shown), confirm: no_confirmation)
+    equal 0, Herdr.run_workspaces_herdr(['start'], **context, picker: listing_picker([a, b], shown), confirm: no_confirmation)
     equal [{ projects: [a, b], missing: [a], checked: [a, b] }], shown
     equal %w[a b unmanaged], herdr_labels(path)
     equal [a, b], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
     asked = []
-    equal 0, Herdr.run_workspaces_herdr(['edit'], **context, picker: listing_picker([b], shown), confirm: ->(labels) { asked << labels; true })
+    equal 0, Herdr.run_workspaces_herdr(['start'], **context, picker: listing_picker([b], shown), confirm: ->(labels) { asked << labels; true })
     equal [['cloned/a']], asked
     equal %w[b unmanaged], herdr_labels(path)
     saved = Archon::WorkspaceProjects.load_selection(selection_path)
     equal [b], saved['projects']
     equal [b], saved['workspace_ids'].keys
-    equal 0, Herdr.run_workspaces_herdr(['edit'], **context, picker: listing_picker([b], shown), confirm: no_confirmation)
+    equal 0, Herdr.run_workspaces_herdr(['start'], **context, picker: listing_picker([b], shown), confirm: no_confirmation)
     equal({ projects: [b], missing: [], checked: [b] }, shown.last)
   end
 end
 
-test('Herdr edit reports a failure to prepare new workspaces and still closes and saves') do
-  herdr_edit_fixture do |_, path, projects, context, selection_path|
+test('Herdr start reports a failure to prepare new workspaces and still closes and saves') do
+  herdr_sync_fixture do |_, path, projects, context, selection_path|
     _, b, c = projects
     confirmed = false
     failed = false
@@ -632,7 +641,7 @@ test('Herdr edit reports a failure to prepare new workspaces and still closes an
       real.call(command, arguments)
     end
     status, _, error = capture do
-      Herdr.run_workspaces_herdr(['edit'], **context, capture: capture_command, picker: recording_picker([b, c], []),
+      Herdr.run_workspaces_herdr(['start'], **context, capture: capture_command, picker: recording_picker([b, c], []),
                                  confirm: ->(_) { confirmed = true })
     end
     equal 1, status
@@ -644,16 +653,35 @@ test('Herdr edit reports a failure to prepare new workspaces and still closes an
   end
 end
 
-test('Herdr edit ignores a remembered ID of a deleted folder that another workspace now uses') do
-  herdr_edit_fixture do |_, path, projects, context, _|
+test('Herdr start ignores a remembered ID of a deleted folder that another workspace now uses') do
+  herdr_sync_fixture do |_, path, projects, context, _|
     a, b, c = projects
     FileUtils.rm_rf(a)
     update_herdr_state(path) do |state|
       state['workspaces'].find { |workspace| workspace['label'] == 'a' }['label'] = 'notes'
     end
     shown = []
-    equal 0, Herdr.run_workspaces_herdr(['edit'], **context, picker: listing_picker([b], shown), confirm: no_confirmation)
+    equal 0, Herdr.run_workspaces_herdr(['start'], **context, picker: listing_picker([b], shown), confirm: no_confirmation)
     equal [{ projects: [b, c], missing: [], checked: [b] }], shown
     equal %w[notes b unmanaged], herdr_labels(path)
+  end
+end
+
+test('Herdr start attaches after syncing outside Herdr, to the first checked project, and not after a failure') do
+  herdr_sync_fixture do |_, path, projects, context, _|
+    _, b, c = projects
+    equal 0, Herdr.run_workspaces_herdr(['start'], **context.merge(tty: true), picker: recording_picker([c, b], []), confirm: ->(_) { true })
+    equal 1, herdr_state(path)['attachments']
+    focused = herdr_state(path)['workspaces'].find { |workspace| workspace['workspace_id'] == herdr_state(path)['focused'] }
+    equal 'c', focused['label']
+    equal %w[b unmanaged c], herdr_labels(path)
+    # A second identical run changes nothing and still attaches.
+    equal 0, Herdr.run_workspaces_herdr(['start'], **context.merge(tty: true), picker: recording_picker([c, b], []), confirm: no_confirmation)
+    equal %w[b unmanaged c], herdr_labels(path)
+    equal 2, herdr_state(path)['attachments']
+    update_herdr_state(path) { |state| state['failure'] = { 'prefix' => %w[workspace close], 'remaining' => 1 } }
+    status, = capture { Herdr.run_workspaces_herdr(['start'], **context.merge(tty: true), picker: recording_picker([c], []), confirm: ->(_) { true }) }
+    equal 1, status
+    equal 2, herdr_state(path)['attachments']
   end
 end

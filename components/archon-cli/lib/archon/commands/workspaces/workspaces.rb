@@ -6,15 +6,15 @@ module Archon
   module Workspaces
     HELP = <<~TEXT.chomp.freeze
       Usage: archon workspaces list
-             archon workspaces <backend> <edit|kill|restart|start|stop> [options]
+             archon workspaces <backend> <kill|restart|start|stop> [options]
 
       Commands:
         herdr (h)                Manage Herdr workspaces
         list                     List available projects without a backend
         tmux (t)                 Manage tmux workspace sessions
-        visual-studio-code (vsc)  Open, edit, or stop grouped VS Code projects
+        visual-studio-code (vsc)  Open, update, or stop grouped VS Code projects
 
-      Choose a backend explicitly for edit, kill, restart, start, or stop. There is no default.
+      Choose a backend explicitly for kill, restart, start, or stop. There is no default.
       Use archon workspaces list --help for listing options.
       Use archon workspaces <backend> --help for backend options.
     TEXT

@@ -11,7 +11,7 @@ require Git, or follow directory symlinks. Projects are sorted alphabetically,
 each owner followed by its projects. All backends share this discovery and
 project checklist.
 
-Terminal backend start and edit require an interactive terminal. Use `j`/`k` or Up/Down
+Terminal backend start requires an interactive terminal. Use `j`/`k` or Up/Down
 to move, Space to toggle projects, and Enter to accept. Escape or Ctrl+C cancels
 without saving.
 There is no desktop workspace prompt for terminal backends.
@@ -22,18 +22,20 @@ Selections are remembered independently under
 - `herdr.json`: Herdr project selection.
 - `tmux.json`: tmux project selection.
 - `visual-studio-code.json`: VS Code workspace and project selection, and the
-  windows that start and edit opened.
+  windows that start opened.
 
 Each backend starts with no projects selected when its file does not exist.
 Removed projects are omitted and new ones start unchecked. An accepted empty
-selection is saved and opens nothing. For terminal backends, existing sessions
-survive a later start with a different selection.
+selection is saved and opens nothing. While workspaces are running, start
+pre-checks the projects that are open instead of the remembered selection, and
+unchecking an open project closes it after a confirmation. See each backend's
+usage for details.
 
 Each terminal project has tabs for a shell and an AI tool.
 `--ai claude` is the default and runs `claude --continue`, or `claude` when the
 project has no saved conversation; `--ai codex` runs `codex resume --last`. The
 tool must be on `PATH`, and the option applies to newly created workspaces,
-including those opened by `edit`.
+including those that start opens into a running session.
 Development servers are not started.
 
 ## Herdr
@@ -41,8 +43,6 @@ Development servers are not started.
 Requires Herdr and the selected AI tool on `PATH`.
 
 ```bash
-arc w h edit
-arc w h edit --ai codex
 arc w h start
 arc w h start --ai codex
 arc w h stop
@@ -69,8 +69,6 @@ Missing roots are treated as empty. Listing takes no options except help.
 Requires tmux and the selected AI tool on `PATH`.
 
 ```bash
-arc w t edit
-arc w t edit --ai codex
 arc w t start
 arc w t start --ai codex
 arc w t stop
@@ -88,14 +86,13 @@ Requires an interactive terminal, Hyprland, `hyprctl`, and `code` on `PATH`.
 
 ```bash
 archon workspaces visual-studio-code start
-arc w vsc edit
 arc w vsc start
 arc w vsc stop
 arc w vsc --help
 ```
 
 Start chooses a workspace of the focused monitor, then projects in the shared
-checklist, and opens them as one tabbed group, or adds the ones not yet open to
-it. Edit changes which projects have a window in the group. Stop closes all VS
+checklist, and opens them as one tabbed group. While a group is open, start skips
+the workspace choice and changes which projects have a window in it instead. Stop closes all VS
 Code windows in the current Hyprland session. See
 [Visual Studio Code usage](./visual_studio_code/README.md).
