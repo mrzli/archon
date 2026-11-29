@@ -104,30 +104,13 @@ module Archon
     # Reconciles the open projects with a fresh checklist: opens newly checked
     # ones, closes unchecked ones after confirmation, and saves the open set.
     def edit_projects(backend_name, home:, state_home:, picker:, confirm:, backend:)
-      open = backend.fetch(:open_projects).call
-      if open.nil?
-        warn "No Archon #{backend.fetch(:resource_label)}s are running, so nothing changed. Use start to launch them."
-        return 1
-      end
-      open_directories = open.map { |entry| entry.fetch(:directory) }
-      # Open projects whose folders are gone stay listed so that they can be closed.
-      discovered = WorkspaceProjects.discover_projects(home)
-      missing = (open_directories - discovered).uniq
-      projects = (discovered + missing).sort_by { |path| path.split(File::SEPARATOR) }
-      return 0 if no_projects?(projects)
-      selection = picker.call(projects, { 'projects' => open_directories }, home: home, missing: missing)
-      unless selection
-        puts 'Cancelled.'
-        return 0
-      end
-      wanted = selection.fetch('projects')
-      closing = open.reject { |entry| wanted.include?(entry.fetch(:directory)) }
+      choice = choose_edit(backend.fetch(:open_projects).call, home: home, picker: picker,
+                                                               resource_label: backend.fetch(:resource_label))
+      return choice.fetch(:status) if choice.key?(:status)
+      projects, closing = choice.fetch(:projects), choice.fetch(:closing)
       # Building the definitions first rejects conflicting names before anything changes.
-      opening = backend.fetch(:definitions).call(wanted - open_directories)
-      unless closing.empty? || confirm.call(closing.map { |entry| project_label(entry.fetch(:directory), home) })
-        puts 'Cancelled. Nothing was changed.'
-        return 0
-      end
+      opening = backend.fetch(:definitions).call(choice.fetch(:opening))
+      return 0 unless confirm_edit(closing, confirm: confirm, home: home)
       status = opening.empty? ? 0 : open_edited_projects(opening, backend, home)
       # Closing the project that runs this command ends this process, so it comes after saving.
       caller_entry = closing.find { |entry| backend.fetch(:hosts_caller).call(entry) }
@@ -143,6 +126,38 @@ module Archon
         end
       end
       status
+    end
+
+    # Shows the checklist with the open projects pre-checked. open lists entries with a
+    # :directory, or is nil when nothing is running. Returns the status when nothing is
+    # to change, otherwise the listed projects, the directories to open, and the
+    # entries to close.
+    def choose_edit(open, home:, picker:, resource_label:)
+      if open.nil?
+        warn "No Archon #{resource_label}s are running, so nothing changed. Use start to launch them."
+        return { status: 1 }
+      end
+      open_directories = open.map { |entry| entry.fetch(:directory) }
+      # Open projects whose folders are gone stay listed so that they can be closed.
+      discovered = WorkspaceProjects.discover_projects(home)
+      missing = (open_directories - discovered).uniq
+      projects = (discovered + missing).sort_by { |path| path.split(File::SEPARATOR) }
+      return { status: 0 } if no_projects?(projects)
+      selection = picker.call(projects, { 'projects' => open_directories }, home: home, missing: missing)
+      unless selection
+        puts 'Cancelled.'
+        return { status: 0 }
+      end
+      wanted = selection.fetch('projects')
+      { projects: projects, opening: wanted - open_directories,
+        closing: open.reject { |entry| wanted.include?(entry.fetch(:directory)) } }
+    end
+
+    # Asks before closing anything; declining changes nothing.
+    def confirm_edit(closing, confirm:, home:)
+      return true if closing.empty? || confirm.call(closing.map { |entry| project_label(entry.fetch(:directory), home) })
+      puts 'Cancelled. Nothing was changed.'
+      false
     end
 
     # Reports a project that cannot open, such as one whose name another session holds, and continues.
