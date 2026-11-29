@@ -21,7 +21,8 @@ Selections are remembered independently under
 
 - `herdr.json`: Herdr project selection.
 - `tmux.json`: tmux project selection.
-- `visual-studio-code.json`: VS Code workspace and project selection.
+- `visual-studio-code.json`: VS Code workspace and project selection, and the
+  windows that start and edit opened.
 
 Each backend starts with no projects selected when its file does not exist.
 Removed projects are omitted and new ones start unchecked. An accepted empty
@@ -87,11 +88,14 @@ Requires an interactive terminal, Hyprland, `hyprctl`, and `code` on `PATH`.
 
 ```bash
 archon workspaces visual-studio-code start
+arc w vsc edit
 arc w vsc start
 arc w vsc stop
 arc w vsc --help
 ```
 
-Choose a workspace of the focused monitor, then projects in the shared checklist.
-Stop closes all VS Code windows in the current Hyprland session. See
+Start chooses a workspace of the focused monitor, then projects in the shared
+checklist, and opens them as one tabbed group, or adds the ones not yet open to
+it. Edit changes which projects have a window in the group. Stop closes all VS
+Code windows in the current Hyprland session. See
 [Visual Studio Code usage](./visual_studio_code/README.md).

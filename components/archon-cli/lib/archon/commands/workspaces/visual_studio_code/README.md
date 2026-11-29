@@ -4,6 +4,36 @@ Requires Ruby, current VS Code, an interactive terminal, a running Hyprland
 session with Lua configuration, `code` and `hyprctl` on `PATH`, and for `start`,
 the per-monitor workspaces of Omarchy 4.5 or later.
 
+Start and edit track the windows they open: Hyprland tags each one
+`archon-vsc`. Only those windows count as open, and edit shows and closes no
+others. A tracked window stays tracked while it is open, also after you move it.
+
+## Edit
+
+```bash
+archon workspaces visual-studio-code edit
+arc w vsc edit
+```
+
+Edit changes which projects have a tracked window open, without a workspace
+prompt. It shows the [shared project checklist](../README.md) with the projects
+whose tracked windows are open pre-checked, not the saved selection. On Enter,
+newly checked projects open in new windows, added as the last tabs of the open
+group wherever it now is, and unchecked ones have their windows closed.
+
+Before closing anything, edit lists the projects it will close and asks
+`[y/N]`. Answering anything else closes and opens nothing. Opening alone needs
+no confirmation. Escape or Ctrl+C in the checklist cancels. Windows close
+through normal close requests, so VS Code can still ask about unsaved files.
+Edit waits up to 30 seconds and reports the windows still open, then exits with
+status 1. The resulting projects are saved, so the next start pre-checks them.
+
+A tracked window whose project folder no longer exists is listed pre-checked
+and marked `(missing)`. Unchecking it closes it, with the same confirmation.
+
+When no tracked window is open, edit changes nothing, says so, and exits with
+status 1. Use start to open the group.
+
 ## Start
 
 ```bash
@@ -32,11 +62,16 @@ start.
 Each selected project opens in a new VS Code window, using your existing
 settings and extensions. Windows open in checklist order and form one Hyprland
 tabbed group on the chosen workspace. The first project is focused when done.
-Existing VS Code windows are preserved. Starting again opens a new group.
+Existing VS Code windows are preserved.
+
+Starting again skips projects whose tracked windows are open and adds the
+others as the last tabs of the open group, wherever it now is, focusing the
+first added one. The workspace choice is then only remembered. A new group opens
+only when no tracked window is open.
 
 While assembling the group, windows briefly appear on a temporary named
 workspace. If opening or grouping fails, windows already opened are moved to
-the chosen workspace and the failure is reported. If moving a window through
+the chosen workspace, or stay with the open group, and the failure is reported. If moving a window through
 Omarchy's workspace helper fails, it can stay on the temporary workspace, and
 that failure is reported too. Group locks or window rules that prevent grouping
 must be resolved before retrying.
@@ -55,4 +90,5 @@ for the windows to close and succeeds when no matching windows are open.
 
 VS Code's configured shutdown confirmations are respected. If windows remain
 open, the command reports a failure instead of forcefully terminating them.
-Saved selections are preserved. Stop also requires Hyprland and `hyprctl`.
+Saved selections are preserved, and closed windows are no longer tracked. Stop
+also requires Hyprland and `hyprctl`.

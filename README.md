@@ -73,7 +73,7 @@ A workspace opens the projects I choose, ready to work in. Projects gives me eve
 
 In Herdr and tmux, each project gets tabs for a shell and an AI coding agent. The agent is Claude Code by default and resumes the project's last conversation, or starts a new one if there is none. With `--ai codex`, it is Codex instead. Starting again keeps workspaces that are already open, and `stop` and `kill` close them.
 
-In VS Code, each selected project opens in its own window, on a Hyprland workspace I choose.
+In VS Code, each selected project opens in its own window, as a tab of one group on a Hyprland workspace I choose. Starting again adds only the projects that are not open yet.
 
 ## Installation
 

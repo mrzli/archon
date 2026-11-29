@@ -12,7 +12,7 @@ module Archon
         herdr (h)                Manage Herdr workspaces
         list                     List available projects without a backend
         tmux (t)                 Manage tmux workspace sessions
-        visual-studio-code (vsc)  Open grouped VS Code projects or stop VS Code
+        visual-studio-code (vsc)  Open, edit, or stop grouped VS Code projects
 
       Choose a backend explicitly for edit, kill, restart, start, or stop. There is no default.
       Use archon workspaces list --help for listing options.

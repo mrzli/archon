@@ -75,31 +75,72 @@ module Archon
       client.fetch('class') == 'com.microsoft.VSCode'
     end
 
-    def stop_windows(run:, timeout: 30)
-      addresses = hypr_clients(run).select { |client| code_window?(client) }
-                                  .map { |client| client.fetch('address') }
-      return 0 if addresses.empty?
+    # The static tag that marks the windows Archon opened. Hyprland documents static tags
+    # (added with window.tag and a + prefix) and lists them in the clients' tags.
+    WINDOW_TAG = 'archon-vsc'
 
+    # The saved windows that are still Archon's, as { directory:, address: } in saved
+    # order. The tag dies with its window, so a window that later reuses an address, or
+    # any window after a new login, does not count.
+    def tracked_windows(windows, clients)
+      windows.filter_map do |directory, address|
+        client = clients.find { |candidate| candidate.fetch('address') == address }
+        next unless client && code_window?(client) && client.fetch('tags').include?(WINDOW_TAG)
+
+        { directory: directory, address: address }
+      end
+    end
+
+    # Sends normal close requests, so VS Code can still ask about unsaved files, and
+    # waits for the windows to go. Returns the addresses still open after the timeout.
+    def close_windows(run, addresses, timeout:)
       addresses.each { |address| hypr_dispatch(run, 'window.close', window: "address:#{address}") }
       deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
       loop do
-        remaining = hypr_clients(run).count { |client| addresses.include?(client.fetch('address')) }
-        return addresses.length if remaining.zero?
-        if Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
-          raise 'VS Code did not finish closing. Check for a shutdown confirmation or an unresponsive window.'
-        end
+        remaining = hypr_clients(run).map { |client| client.fetch('address') } & addresses
+        return remaining if remaining.empty? || Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
         sleep 0.1
       end
     end
 
-    def launch_projects(projects, slot, run:, timeout: 30)
+    def stop_windows(run:, timeout:)
+      addresses = hypr_clients(run).select { |client| code_window?(client) }
+                                  .map { |client| client.fetch('address') }
+      return 0 if addresses.empty?
+      unless close_windows(run, addresses, timeout: timeout).empty?
+        raise 'VS Code did not finish closing. Check for a shutdown confirmation or an unresponsive window.'
+      end
+      addresses.length
+    end
+
+    # The group that holds the given window, in tab order, and its workspace. A window
+    # outside a group becomes a group of its own, so new windows can join it as tabs.
+    def window_group(run, address)
+      client = hypr_clients(run).find { |window| window.fetch('address') == address }
+      raise "VS Code window #{address} closed before new windows could join it." unless client
+      grouped = client.fetch('grouped')
+      if grouped.empty?
+        hypr_dispatch(run, 'group.toggle', window: "address:#{address}")
+        grouped = hypr_clients(run).find { |window| window.fetch('address') == address }&.fetch('grouped')
+        raise "Hyprland could not make a group of VS Code window #{address}." unless grouped == [address]
+      end
+      { addresses: grouped, workspace: client.fetch('workspace').fetch('name') }
+    end
+
+    # Opens each project in a new window, tags it, reports it to track, and adds it as the
+    # last tab of one group. target is { slot: } for a new group on that slot of the
+    # focused monitor, or { anchor: } to extend the group of that window wherever it is.
+    def launch_projects(projects, run:, target:, track:, timeout:)
       original = JSON.parse(checked_process(run, 'hyprctl', %w[-j activeworkspace])).fetch('id')
-      staging = "name:archon-vsc-#{Process.pid}"
-      opened = []
+      group = target.key?(:anchor) ? window_group(run, target.fetch(:anchor)) : nil
+      workspace = group ? group.fetch(:workspace) : "name:archon-vsc-#{Process.pid}"
+      existing = group ? group.fetch(:addresses) : []
+      opened = existing.dup
       restore = lambda do
-        move_windows_to_slot(run, opened, slot)
-        existing = hypr_clients(run).map { |client| client.fetch('address') }
-        first = opened.find { |address| existing.include?(address) }
+        added = opened - existing
+        move_windows_to_slot(run, added, target.fetch(:slot)) unless group
+        present = hypr_clients(run).map { |client| client.fetch('address') }
+        first = added.find { |address| present.include?(address) }
         if first
           hypr_dispatch(run, 'focus', window: "address:#{first}")
         else
@@ -109,7 +150,8 @@ module Archon
       begin
         projects.each do |project|
           before = hypr_clients(run).map { |client| client.fetch('address') }
-          hypr_dispatch(run, 'focus', workspace: staging)
+          hypr_dispatch(run, 'focus', workspace: workspace) unless group
+          # Hyprland adds a new window to the focused group, after the focused tab.
           hypr_dispatch(run, 'focus', window: "address:#{opened.last}") unless opened.empty?
           checked_process(run, 'code', ['--new-window', project])
           deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
@@ -120,7 +162,9 @@ module Archon
             end
             if client
               opened << client.fetch('address')
-              hypr_dispatch(run, 'window.move', workspace: staging, window: "address:#{opened.last}", follow: false)
+              hypr_dispatch(run, 'window.tag', tag: "+#{WINDOW_TAG}", window: "address:#{opened.last}")
+              track.call(project, opened.last)
+              hypr_dispatch(run, 'window.move', workspace: workspace, window: "address:#{opened.last}", follow: false)
               hypr_dispatch(run, 'window.float', window: "address:#{opened.last}", action: 'disable')
               group_window(run, opened)
               break

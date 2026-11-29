@@ -115,7 +115,7 @@ test('VS Code remembers its workspace and selection in its own state file') do
     equal 0, Archon::VisualStudioCode.run_visual_studio_code(['start'], home: fixture[:home], state_home: state_root,
       picker: picker, launch: ->(*_, **_) { raise 'must not launch' })
     directory = File.join(state_root, 'archon/workspaces')
-    equal({ 'workspace' => 6, 'projects' => [] }, Projects.load_selection(File.join(directory, 'visual-studio-code.json'), workspace: true))
+    equal({ 'workspace' => 6, 'projects' => [], 'windows' => {} }, Projects.load_selection(File.join(directory, 'visual-studio-code.json'), workspace: true))
     equal ['visual-studio-code.json'], Dir.children(directory)
     assert !File.exist?(File.join(fixture[:home], '.local/state/archon/workspaces'))
   end
