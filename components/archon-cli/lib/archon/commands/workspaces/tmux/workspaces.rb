@@ -7,7 +7,7 @@ module Archon
 
     def run_workspaces_tmux(arguments, home: Dir.home, state_home: ENV['XDG_STATE_HOME'], environment: ENV, tty: $stdin.tty?,
                             capture: Workspaces.method(:capture_command), run: Workspaces.method(:run_command),
-                            picker: WorkspaceProjects.method(:pick_projects), stop_detached: method(:run_detached_stop))
+                            picker: WorkspaceProjects.method(:pick_projects), confirm: Workspaces.method(:confirm_closing), stop_detached: method(:run_detached_stop))
       parsed = Workspaces.parse_arguments(arguments, help: HELP)
       return parsed[:status] if parsed.key?(:status)
       action = parsed[:action]
@@ -15,6 +15,10 @@ module Archon
       state_directory = WorkspaceProjects.state_directory(home: home, state_home: state_home)
       return stop_detached.call(arguments, state_directory) if %w[kill restart stop].include?(action) && inside_tmux
       return kill_server(capture) if action == 'kill'
+      if action == 'edit'
+        backend = edit_tmux(run: run, capture: capture, ai: parsed[:ai])
+        return Workspaces.edit_projects('tmux', home: home, state_home: state_home, picker: picker, confirm: confirm, backend: backend)
+      end
       marker = Workspaces.restart_marker(state_directory, 'tmux')
       restart_started = Time.now.to_f
       Workspaces.mark_restart(marker, started_at: restart_started, finished: false) if action == 'restart'

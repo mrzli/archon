@@ -37,6 +37,27 @@ module Archon
       }
     end
 
+    # Edit works on the sessions Archon tagged, whatever their names.
+    def edit_tmux(run:, capture:, ai:)
+      {
+        resource_label: 'tmux session',
+        open_projects: lambda {
+          result = capture.call('tmux', ['list-sessions', '-F', "\#{session_name}\t\#{@archon-managed}\t\#{@archon-project}"])
+          if result[:status] != 0
+            next nil if absent_server?(result[:output])
+            raise "Failed to list tmux sessions: #{result[:output]}"
+          end
+          result[:output].lines(chomp: true).filter_map do |line|
+            session, marker, directory = line.split("\t", 3)
+            { directory: directory, session: session } if marker == '1' && !directory.to_s.empty?
+          end
+        },
+        definitions: method(:project_definitions),
+        create_backend: -> { create_tmux(run: run, capture: capture, ai: ai) },
+        close_project: ->(entry) { run.call('tmux', ['kill-session', '-t', "=#{entry.fetch(:session)}"]) == 0 }
+      }
+    end
+
     # A server whose last session just closed reports "server exited unexpectedly" while shutting down.
     def absent_server?(output)
       output.match?(/no server running|no sessions|server exited unexpectedly|error connecting .*No such file or directory/)

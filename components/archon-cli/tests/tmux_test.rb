@@ -256,3 +256,93 @@ test('tmux reattaches after a restart closes the attached client') do
     equal 2, attaches
   end
 end
+
+def tmux_edit_fixture
+  fixture do |fixture|
+    projects = %w[cloned/a cloned/b cloned/c].map { |relative| workspace_directory(fixture, relative) }
+    ENV['TMW_TMUX_STATE'] = File.join(fixture[:root], 'tmux')
+    context = { home: fixture[:home], environment: {}, tty: false }
+    equal 0, Tmux.run_workspaces_tmux(['start'], **context, picker: workspace_picker(projects.first(2)))
+    # A session that Archon did not create.
+    FileUtils.mkdir_p(File.join(ENV['TMW_TMUX_STATE'], 'sessions', 'unmanaged'))
+    selection_path = Archon::WorkspaceProjects.selection_path('tmux', home: fixture[:home], state_home: ENV['XDG_STATE_HOME'])
+    yield fixture, projects, context, selection_path
+  end
+end
+
+def tmux_sessions
+  Dir.children(File.join(ENV['TMW_TMUX_STATE'], 'sessions')).sort
+end
+
+test('tmux edit pre-checks open projects, opens and closes after confirmation, and saves the open set') do
+  tmux_edit_fixture do |_, projects, context, selection_path|
+    a, b, c = projects
+    Archon::WorkspaceProjects.save_selection(selection_path, { 'projects' => [a] })
+    shown = []
+    asked = []
+    equal 0, Tmux.run_workspaces_tmux(%w[edit --ai codex], **context, picker: recording_picker([b, c], shown),
+                                      confirm: ->(labels) { asked << labels; true })
+    equal [[a, b]], shown
+    equal [['cloned/a']], asked
+    equal %w[b c unmanaged], tmux_sessions
+    equal [b, c], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
+    equal 'codex', File.readlines(File.join(ENV['TMW_TMUX_STATE'], 'sessions/c/windows')).last.split("\t").first
+    calls = File.read(File.join(ENV['TMW_TMUX_STATE'], 'calls'))
+    assert !calls.include?('attach-session') && !calls.include?('switch-client'), 'edit changed the view'
+    equal 0, Tmux.run_workspaces_tmux(['edit'], **context, picker: recording_picker([b, c], shown), confirm: no_confirmation)
+    equal [b, c], shown.last
+    equal %w[b c unmanaged], tmux_sessions
+  end
+end
+
+test('tmux edit opens without confirmation, closes everything on request and leaves unmanaged sessions') do
+  tmux_edit_fixture do |_, projects, context, selection_path|
+    equal 0, Tmux.run_workspaces_tmux(['edit'], **context, picker: recording_picker(projects, []), confirm: no_confirmation)
+    equal %w[a b c unmanaged], tmux_sessions
+    equal 0, Tmux.run_workspaces_tmux(['edit'], **context, picker: recording_picker([], []), confirm: ->(_) { true })
+    equal %w[unmanaged], tmux_sessions
+    equal [], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
+  end
+end
+
+test('tmux edit declined confirmation, cancellation and an absent server change nothing') do
+  tmux_edit_fixture do |_, projects, context, selection_path|
+    saved = File.read(selection_path)
+    equal 0, Tmux.run_workspaces_tmux(['edit'], **context, picker: recording_picker([projects[2]], []), confirm: ->(_) { false })
+    equal 0, Tmux.run_workspaces_tmux(['edit'], **context, picker: recording_picker(nil, []), confirm: no_confirmation)
+    equal %w[a b unmanaged], tmux_sessions
+    equal saved, File.read(selection_path)
+    FileUtils.rm_rf(File.join(ENV['TMW_TMUX_STATE'], 'sessions'))
+    picker = ->(*_, **_) { raise 'must not pick' }
+    status, _, error = capture { Tmux.run_workspaces_tmux(['edit'], **context, picker: picker, confirm: no_confirmation) }
+    equal 1, status
+    assert error.include?('Use start'), error
+    equal saved, File.read(selection_path)
+  end
+end
+
+test('tmux edit reports a failed close, keeps that project and continues') do
+  tmux_edit_fixture do |_, projects, context, selection_path|
+    calls = []
+    real = Archon::Workspaces.method(:run_command)
+    run = lambda do |command, arguments, **options|
+      calls << arguments
+      arguments == %w[kill-session -t =a] ? 1 : real.call(command, arguments, **options)
+    end
+    status, = capture do
+      Tmux.run_workspaces_tmux(['edit'], **context, run: run, picker: recording_picker([], []), confirm: ->(_) { true })
+    end
+    equal 1, status
+    equal [%w[kill-session -t =a], %w[kill-session -t =b]], calls.select { |arguments| arguments.first == 'kill-session' }
+    equal %w[a unmanaged], tmux_sessions
+    equal [projects.first], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
+  end
+end
+
+test('closing confirmation lists the projects and accepts only an explicit yes') do
+  { "y\n" => true, "YES\n" => true, "\n" => false, "n\n" => false, '' => false }.each do |answer, expected|
+    output = StringIO.new
+    equal expected, Workspaces.confirm_closing(%w[cloned/a cloned/b], input: StringIO.new(answer), output: output)
+    assert output.string.include?('cloned/a') && output.string.include?('[y/N]'), output.string
+  end
+end

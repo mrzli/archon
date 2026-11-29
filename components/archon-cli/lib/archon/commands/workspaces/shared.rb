@@ -35,12 +35,12 @@ module Archon
         return { status: 0 }
       end
       action, *options = arguments
-      unless %w[start stop restart kill].include?(action)
+      unless %w[edit kill restart start stop].include?(action)
         warn(action ? "Unknown workspace action: #{action}" : 'Missing workspace action.')
         warn "\n#{help}"
         return { status: 2 }
       end
-      valid = options.empty? || (%w[restart start].include?(action) && options.length == 2 &&
+      valid = options.empty? || (%w[edit restart start].include?(action) && options.length == 2 &&
                                  options.first == '--ai' && AI_COMMANDS.key?(options.last))
       unless valid
         warn "Invalid workspace options: #{options.join(' ')}"
@@ -95,6 +95,65 @@ module Archon
         status = 1
       end
       status
+    end
+
+    # Reconciles the open projects with a fresh checklist: opens newly checked
+    # ones, closes unchecked ones after confirmation, and saves the open set.
+    def edit_projects(backend_name, home:, state_home:, picker:, confirm:, backend:)
+      open = backend.fetch(:open_projects).call
+      if open.nil?
+        warn "No Archon #{backend.fetch(:resource_label)}s are running, so nothing changed. Use start to launch them."
+        return 1
+      end
+      projects = WorkspaceProjects.discover_projects(home)
+      if projects.empty?
+        puts 'No projects found under ~/projects/cloned or ~/projects/personal.'
+        return 0
+      end
+      open = open.select { |entry| projects.include?(entry.fetch(:directory)) }
+      open_directories = open.map { |entry| entry.fetch(:directory) }
+      selection = picker.call(projects, { 'projects' => open_directories }, home: home)
+      unless selection
+        puts 'Cancelled.'
+        return 0
+      end
+      wanted = selection.fetch('projects')
+      closing = open.reject { |entry| wanted.include?(entry.fetch(:directory)) }
+      unless closing.empty? || confirm.call(closing.map { |entry| project_label(entry.fetch(:directory), home) })
+        puts 'Cancelled. Nothing was changed.'
+        return 0
+      end
+      opening = wanted - open_directories
+      status = 0
+      unless opening.empty?
+        status = start_projects(backend.fetch(:definitions).call(opening), backend.fetch(:create_backend).call)
+      end
+      closing.each do |entry|
+        label = project_label(entry.fetch(:directory), home)
+        if backend.fetch(:close_project).call(entry)
+          puts "Closed #{label}"
+        else
+          warn "Failed to close #{backend.fetch(:resource_label)}: #{label}"
+          status = 1
+        end
+      end
+      remaining = backend.fetch(:open_projects).call&.map { |entry| entry.fetch(:directory) } || wanted
+      state_path = WorkspaceProjects.selection_path(backend_name, home: home, state_home: state_home)
+      WorkspaceProjects.save_selection(state_path, WorkspaceProjects.load_selection(state_path)
+        .merge('projects' => projects.select { |project| remaining.include?(project) }))
+      status
+    end
+
+    def project_label(directory, home)
+      directory.delete_prefix("#{home}/projects/")
+    end
+
+    def confirm_closing(labels, input: $stdin, output: $stdout)
+      output.puts "This will close #{labels.length == 1 ? 'this project' : "these #{labels.length} projects"}:"
+      labels.each { |label| output.puts "  #{label}" }
+      output.write 'Close and continue? [y/N] '
+      output.flush
+      %w[y yes].include?(input.gets.to_s.strip.downcase)
     end
 
     def restart_marker(state_directory, backend)

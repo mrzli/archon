@@ -7,7 +7,7 @@ module Archon
 
     def run_workspaces_herdr(arguments, home: Dir.home, state_home: ENV['XDG_STATE_HOME'], environment: ENV, tty: $stdin.tty?,
                              capture: Workspaces.method(:capture_command), run: Workspaces.method(:run_command),
-                             start_server: method(:start_server), picker: WorkspaceProjects.method(:pick_projects), stop_detached: method(:run_detached_stop))
+                             start_server: method(:start_server), picker: WorkspaceProjects.method(:pick_projects), confirm: Workspaces.method(:confirm_closing), stop_detached: method(:run_detached_stop))
       parsed = Workspaces.parse_arguments(arguments, help: HELP)
       return parsed[:status] if parsed.key?(:status)
       action = parsed[:action]
@@ -16,6 +16,10 @@ module Archon
       state_path = WorkspaceProjects.selection_path('herdr', home: home, state_home: state_home)
       return stop_detached.call(arguments, state_directory) if %w[kill restart stop].include?(action) && inside_herdr
       return kill_all_sessions(capture, state_path: state_path) if action == 'kill'
+      if action == 'edit'
+        backend = edit_herdr(state_path: state_path, capture: capture, run: run, ai: parsed[:ai])
+        return Workspaces.edit_projects('herdr', home: home, state_home: state_home, picker: picker, confirm: confirm, backend: backend)
+      end
       marker = Workspaces.restart_marker(state_directory, 'herdr')
       restart_started = Time.now.to_f
       Workspaces.mark_restart(marker, started_at: restart_started, finished: false) if action == 'restart'

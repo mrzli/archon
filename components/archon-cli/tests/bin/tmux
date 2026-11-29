@@ -153,8 +153,14 @@ case "$command" in
     for session_path in "${session_paths[@]}"; do
       if [[ "${2:-}" == *'@archon-managed'* ]]; then
         marker=""
+        project=""
         [[ ! -f "$session_path/managed" ]] || marker="$(cat "$session_path/managed")"
-        printf '%s\t%s\n' "${session_path##*/}" "$marker"
+        if [[ "${2:-}" == *'@archon-project'* ]]; then
+          [[ ! -f "$session_path/project" ]] || project="$(cat "$session_path/project")"
+          printf '%s\t%s\t%s\n' "${session_path##*/}" "$marker" "$project"
+        else
+          printf '%s\t%s\n' "${session_path##*/}" "$marker"
+        fi
       else
         basename "$session_path"
       fi

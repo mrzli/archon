@@ -31,9 +31,9 @@ archon drives <eject|list>
 archon projects <command> [options]
 archon projects libs <build|graph>
 archon setup
-archon workspaces herdr <start|stop|kill> [options]
+archon workspaces herdr <edit|kill|restart|start|stop> [options]
 archon workspaces list
-archon workspaces tmux <start|stop|kill> [options]
+archon workspaces tmux <edit|kill|restart|start|stop> [options]
 archon workspaces visual-studio-code <start|stop>
 ```
 

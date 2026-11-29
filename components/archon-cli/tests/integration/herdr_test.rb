@@ -147,3 +147,34 @@ test('real Herdr restart from inside a pane reattaches the terminal that started
     end
   end
 end
+
+test('real Herdr edit closes only the unchecked workspace and leaves other and unmanaged workspaces open') do
+  fixture do |fixture|
+    File.symlink('/usr/bin/herdr', File.join(fixture[:bin], 'herdr'))
+    ENV['XDG_RUNTIME_DIR'] = File.join(fixture[:root], 'runtime')
+    FileUtils.mkdir_p(ENV['XDG_RUNTIME_DIR'])
+    config = File.join(ENV.fetch('XDG_CONFIG_HOME'), 'herdr')
+    FileUtils.mkdir_p(config)
+    File.write(File.join(config, 'config.toml'), "onboarding = false\n[terminal]\ndefault_shell = '/bin/bash'\n")
+    write_executable(File.join(fixture[:bin], 'claude'), "#!/bin/sh\nexec sleep 60\n")
+    projects = %w[cloned/one cloned/two].map { |relative| workspace_directory(fixture, relative) }
+    context = { home: fixture[:home], environment: {}, tty: false }
+    capture = Archon::Workspaces.method(:capture_command)
+    labels = -> { Archon::Herdr.request('archon', %w[workspace list], capture).fetch('workspaces').map { |item| item['label'] } }
+    begin
+      equal 0, Archon::WorkspacesHerdr.run_workspaces_herdr(['start'], **context, picker: workspace_picker(projects))
+      Archon::Herdr.request('archon', ['workspace', 'create', '--cwd', projects.first, '--label', 'unmanaged', '--no-focus'], capture)
+      shown = []
+      equal 0, Archon::WorkspacesHerdr.run_workspaces_herdr(['edit'], **context, picker: recording_picker([projects.last], shown),
+                                                            confirm: ->(_) { true })
+      equal [projects], shown
+      equal %w[two unmanaged], labels.call
+      selection_path = File.join(ENV.fetch('XDG_STATE_HOME'), 'archon/workspaces/herdr.json')
+      saved = JSON.parse(File.read(selection_path))
+      equal [projects.last], saved['projects']
+      equal [projects.last], saved['workspace_ids'].keys
+    ensure
+      capture.call('herdr', ['--session', 'archon', 'session', 'stop', 'archon', '--json'])
+    end
+  end
+end

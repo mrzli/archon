@@ -41,3 +41,15 @@ def workspace_terminal(arguments, executable: ARCHON, environment: {})
     end
   end
 end
+
+# A picker that records the pre-checked selection it was shown and answers with the given paths.
+def recording_picker(answer, shown)
+  lambda do |_, previous, **_|
+    shown << previous.fetch('projects')
+    answer.nil? ? nil : { 'projects' => answer }
+  end
+end
+
+def no_confirmation
+  ->(_) { raise 'must not ask for confirmation' }
+end

@@ -70,3 +70,38 @@ test('real tmux restart from inside a session reattaches the terminal that start
     end
   end
 end
+
+test('real tmux edit closes only the unchecked session and leaves other and unmanaged sessions open') do
+  fixture do |fixture|
+    socket = File.join(fixture[:root], 'tmux.sock')
+    invoke = lambda do |arguments|
+      Archon::Shared.run_process('/usr/bin/tmux', ['-S', socket, '-f', '/dev/null', *arguments])
+    end
+    run = lambda do |_, arguments, **_|
+      arguments = arguments.dup
+      arguments[3] = 'sleep 60' if arguments.first == 'send-keys'
+      invoke.call(arguments)[:status] || 1
+    end
+    capture = lambda do |_, arguments|
+      result = invoke.call(arguments)
+      { status: result[:status] || 1, output: "#{result[:stdout]}#{result[:stderr]}".rstrip }
+    end
+    projects = %w[cloned/one cloned/two].map { |relative| workspace_directory(fixture, relative) }
+    context = { home: fixture[:home], environment: {}, tty: false, run: run, capture: capture }
+    sessions = -> { invoke.call(['list-sessions', '-F', '#S'])[:stdout].lines.map(&:strip).sort }
+    begin
+      equal 0, Archon::WorkspacesTmux.run_workspaces_tmux(['start'], **context, picker: workspace_picker(projects))
+      equal 0, invoke.call(['new-session', '-d', '-s', 'unmanaged', 'sleep', '60'])[:status]
+      shown = []
+      equal 0, Archon::WorkspacesTmux.run_workspaces_tmux(['edit'], **context, picker: recording_picker([projects.last], shown),
+                                                          confirm: ->(_) { true })
+      equal [projects], shown
+      equal %w[two unmanaged], sessions.call
+      equal [projects.last], JSON.parse(File.read(File.join(ENV.fetch('XDG_STATE_HOME'), 'archon/workspaces/tmux.json')))['projects']
+      equal 0, Archon::WorkspacesTmux.run_workspaces_tmux(['edit'], **context, picker: recording_picker([], []), confirm: ->(_) { true })
+      equal %w[unmanaged], sessions.call
+    ensure
+      invoke.call(['kill-server'])
+    end
+  end
+end

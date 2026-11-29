@@ -1,6 +1,8 @@
 # Herdr workspaces command
 
 ```bash
+archon workspaces herdr edit
+archon workspaces herdr edit --ai codex
 archon workspaces herdr start
 archon workspaces herdr start --ai codex
 archon workspaces herdr stop
@@ -28,6 +30,24 @@ first selected project. Inside Herdr, the current view is preserved.
 Everything runs in the dedicated Herdr session `archon`; start launches its
 server when needed, first waiting up to 10 seconds for a session that is still
 shutting down. Other Herdr sessions are unaffected.
+
+## Edit
+
+Edit changes which projects have an open workspace without attaching or
+changing your view. It shows the [shared project checklist](../README.md) with
+the projects that currently have a workspace pre-checked, not the saved
+selection. On Enter, newly checked projects get workspaces with the default
+tabs and `--ai` tool, and unchecked ones have their workspaces closed.
+
+Before closing anything, edit lists the projects it will close and asks
+`[y/N]`. Answering anything else closes and opens nothing. Opening alone needs
+no confirmation. Escape or Ctrl+C in the checklist cancels. The resulting
+projects are saved, so restart brings back the same set. Workspaces that Archon
+did not create are not shown and are never closed.
+
+When the `archon` session is not running, edit changes nothing, says so, and
+exits with status 1. Use start to launch it. If a project fails, edit reports
+it, continues with the others, and exits with status 1.
 
 ## Stop
 

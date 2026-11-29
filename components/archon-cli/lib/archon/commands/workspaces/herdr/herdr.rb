@@ -97,13 +97,47 @@ module Archon
       end
     end
 
-    def create_herdr(state_path:, capture:, run:, ai:)
-      request = ->(arguments) { Herdr.request(SESSION, arguments, capture) }
-      selection = WorkspaceProjects.load_selection(state_path)
+    def saved_workspace_ids(selection, state_path)
       workspace_ids = selection.fetch('workspace_ids', {})
       unless workspace_ids.is_a?(Hash) && workspace_ids.all? { |path, id| path.is_a?(String) && id.is_a?(String) }
         raise "Invalid saved Herdr workspace IDs: #{state_path}"
       end
+      workspace_ids
+    end
+
+    # Edit works on workspaces whose remembered IDs the running session still lists.
+    def edit_herdr(state_path:, capture:, run:, ai:)
+      request = ->(arguments) { Herdr.request(SESSION, arguments, capture) }
+      {
+        resource_label: 'Herdr workspace',
+        open_projects: lambda {
+          next nil unless session_running?(capture) && !shutting_down?(capture)
+          listed = request.call(%w[workspace list]).fetch('workspaces').map { |workspace| workspace.fetch('workspace_id') }
+          saved_workspace_ids(WorkspaceProjects.load_selection(state_path), state_path)
+            .select { |_, id| listed.include?(id) }
+            .map { |directory, id| { directory: directory, workspace_id: id } }
+        },
+        definitions: method(:project_definitions),
+        create_backend: -> { create_herdr(state_path: state_path, capture: capture, run: run, ai: ai) },
+        close_project: ->(entry) { close_workspace(entry, request, state_path) }
+      }
+    end
+
+    def close_workspace(entry, request, state_path)
+      request.call(['workspace', 'close', entry.fetch(:workspace_id)])
+      selection = WorkspaceProjects.load_selection(state_path)
+      ids = saved_workspace_ids(selection, state_path).reject { |directory, _| directory == entry.fetch(:directory) }
+      WorkspaceProjects.save_selection(state_path, selection.merge('workspace_ids' => ids))
+      true
+    rescue StandardError => error
+      warn error.message
+      false
+    end
+
+    def create_herdr(state_path:, capture:, run:, ai:)
+      request = ->(arguments) { Herdr.request(SESSION, arguments, capture) }
+      selection = WorkspaceProjects.load_selection(state_path)
+      workspace_ids = saved_workspace_ids(selection, state_path)
       remember_workspace = lambda do |definition, workspace|
         id = workspace.fetch('workspace_id')
         # A fresh session reuses IDs, so another project's entry for this ID is stale.

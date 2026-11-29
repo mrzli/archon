@@ -11,7 +11,7 @@ require Git, or follow directory symlinks. Projects are sorted alphabetically,
 each owner followed by its projects. All backends share this discovery and
 project checklist.
 
-Terminal backend start requires an interactive terminal. Use `j`/`k` or Up/Down
+Terminal backend start and edit require an interactive terminal. Use `j`/`k` or Up/Down
 to move, Space to toggle projects, and Enter to accept. Escape or Ctrl+C cancels
 without saving.
 There is no desktop workspace prompt for terminal backends.
@@ -31,7 +31,8 @@ survive a later start with a different selection.
 Each terminal project has tabs for a shell and an AI tool.
 `--ai claude` is the default and runs `claude --continue`, or `claude` when the
 project has no saved conversation; `--ai codex` runs `codex resume --last`. The
-tool must be on `PATH`, and the option applies to newly created workspaces.
+tool must be on `PATH`, and the option applies to newly created workspaces,
+including those opened by `edit`.
 Development servers are not started.
 
 ## Herdr
@@ -39,6 +40,8 @@ Development servers are not started.
 Requires Herdr and the selected AI tool on `PATH`.
 
 ```bash
+arc w h edit
+arc w h edit --ai codex
 arc w h start
 arc w h start --ai codex
 arc w h stop
@@ -65,6 +68,8 @@ Missing roots are treated as empty. Listing takes no options except help.
 Requires tmux and the selected AI tool on `PATH`.
 
 ```bash
+arc w t edit
+arc w t edit --ai codex
 arc w t start
 arc w t start --ai codex
 arc w t stop

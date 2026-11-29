@@ -1,6 +1,8 @@
 # tmux workspaces command
 
 ```bash
+archon workspaces tmux edit
+archon workspaces tmux edit --ai codex
 archon workspaces tmux start
 archon workspaces tmux start --ai codex
 archon workspaces tmux stop
@@ -19,6 +21,24 @@ later projects are still attempted.
 
 Interactive starts outside tmux attach in the current terminal and focus the
 first selected project. Inside tmux, the current view is preserved.
+
+## Edit
+
+Edit changes which projects have an open session without attaching or
+changing your view. It shows the [shared project checklist](../README.md) with
+the projects that currently have a session pre-checked, not the saved
+selection. On Enter, newly checked projects get sessions with the default
+tabs and `--ai` tool, and unchecked ones have their sessions closed.
+
+Before closing anything, edit lists the projects it will close and asks
+`[y/N]`. Answering anything else closes and opens nothing. Opening alone needs
+no confirmation. Escape or Ctrl+C in the checklist cancels. The resulting
+projects are saved, so restart brings back the same set. Sessions that Archon
+did not create are not shown and are never closed.
+
+When no tmux server is running, edit changes nothing, says so, and
+exits with status 1. Use start to launch the sessions. If a project fails, edit reports
+it, continues with the others, and exits with status 1.
 
 ## Stop
 

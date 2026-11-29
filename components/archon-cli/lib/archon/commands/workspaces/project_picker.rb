@@ -3,7 +3,7 @@ require 'io/console'
 module Archon
   module WorkspaceProjects
     def pick_projects(projects, previous, home:, workspace: false, input: $stdin, output: $stdout)
-      raise 'Start requires an interactive terminal.' unless input.tty? && output.tty?
+      raise 'Choosing projects requires an interactive terminal.' unless input.tty? && output.tty?
       input.raw do
         output.write("\e[?1049h\e[?25l")
         selection = {}

@@ -3,12 +3,15 @@ require_relative 'layout'
 module Archon
   module Workspaces
     ACTION_HELP = <<~TEXT.chomp.freeze
-      Usage: archon workspaces <backend> <start|stop|restart|kill> [options]
+      Usage: archon workspaces <backend> <edit|kill|restart|start|stop> [options]
 
       Options:
-        --ai <tool>    AI tool for start and restart: #{AI_COMMANDS.keys.join(' or ')} (default: #{DEFAULT_AI})
+        --ai <tool>    AI tool for edit, start and restart: #{AI_COMMANDS.keys.join(' or ')} (default: #{DEFAULT_AI})
         -h, --help     Show this help
 
+      Edit chooses which projects are open, starting from the ones that are running, then
+      opens newly checked projects and closes unchecked ones after you confirm. It never
+      attaches and leaves workspaces that Archon did not create alone.
       Start chooses projects in an interactive checklist. Selections are remembered.
       Restart stops, then starts the remembered selection without the checklist.
       Each project has a shell and the selected AI tool.
