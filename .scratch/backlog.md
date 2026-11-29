@@ -61,3 +61,10 @@ Open points:
   missed reattach would also affect real restarts.
 - `bash tests/test.sh` does not run the integration tests, so this failure shows
   only when they are run by hand.
+
+## 7. VS Code group left after a failed tab addition
+
+Added 2026-11-29, a nit left open by the review of the VS Code part of the
+workspace `start` that adds and closes projects. When `arc w vsc start` adds
+tabs to a single tracked window and adding them fails, that window stays a
+one-window tabbed group instead of going back to a plain window.
