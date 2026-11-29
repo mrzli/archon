@@ -28,6 +28,9 @@ arc w t edit --ai codex
 - It saves the resulting selection, so `restart` brings back the same set.
 - It never attaches or changes the current view.
 - Workspaces Archon does not manage are neither shown nor closed.
+- When the Herdr session or tmux server is not running, it changes nothing,
+  reports that nothing is running, points to `start`, and exits with status 1.
+  Launching stays with `start`, the command that attaches.
 
 "Open" means, per backend:
 
@@ -44,15 +47,13 @@ Closing uses the operations the backends already use for rollback: Herdr
 - Separate `add` and `remove` actions: each shows only half the state, and a
   swap takes two commands. Their only advantage, naming projects on the command
   line, could be added to `edit` later.
+- Letting `edit` launch a stopped session: it would duplicate `start`.
 - Making `start` close unchecked projects: `start` also launches the session and
   attaches, so every start could kill running work, and it changes existing
   behavior.
 
 ## Open questions
 
-- Behavior when the Herdr session or tmux server is not running: refuse and
-  point to `start`, or launch it and open the checked projects without
-  attaching.
 - VS Code: `edit` would need to add a window to the existing tabbed group and
   find a project's window to close, probably by remembering window addresses
   at launch. Planned as a second slice after Herdr and tmux.
@@ -60,6 +61,7 @@ Closing uses the operations the backends already use for rollback: Herdr
 ## Verification
 
 - Default suite with fake backends: pre-checked state, open, close, decline,
+  not running,
   empty result, saved selection, repeat safety.
 - `bash components/archon-cli/tests/run-integration.sh` with real Herdr and
   tmux: closing a workspace leaves the others and unmanaged ones untouched.
