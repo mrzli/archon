@@ -24,8 +24,9 @@ Design: [workspace-edit.md](../design/workspace-edit.md). User branch:
 - Added by the user during review: open managed workspaces whose folder is
   gone are shown pre-checked as "(missing)"; unchecking closes them; never
   reopened.
-- Status: integrating.
-- Times: started 18:59; implementer 11 min 29 s, fixer 16 min 23 s.
+- Status: integrated.
+- Commits: 63384ca ca2e8c0 9fe88e6 91e7e9f 22b9935 5d5fab5 d62fa88 f66a4f9.
+- Times: started 18:59, integrated 19:29; implementer 11 min 29 s, fixer 16 min 23 s.
 - Measurements: Sonnet implementer, no restarts; first review 0 blocking,
   2 major, 2 minor, 3 nits; majors fixed on Opus in one round, its reviews
   found 5 minor and 2 nits, then 1 minor and 1 nit, all fixed; implementer's
@@ -46,7 +47,7 @@ Design: [workspace-edit.md](../design/workspace-edit.md). User branch:
   `workspaces/project_selection.rb`, READMEs,
   `tests/visual_studio_code_test.rb`.
 - Depends on: 1 (shared picker, help, and README changes).
-- Status: agreed.
+- Status: in progress, started 19:29.
 
 ## 3. Skill-choice rule wording
 
