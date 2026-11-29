@@ -1,7 +1,7 @@
 # Workspace start that adds and closes projects
 
 Status: agreed and built on the `workspace-edit` branch. The real-window VS
-Code check is still to run before merging.
+Code check passed on 2026-11-29.
 
 ## Problem
 
@@ -74,8 +74,8 @@ session name.
   or any window after a new login, is ignored. Windows opened outside Archon
   are never shown or closed.
 
-The Hyprland wiki documents window tags on its window rules page. Adding a
-window to an existing group still needs the real-window check before merging.
+The Hyprland wiki documents window tags on its window rules page. A real-window
+check confirmed that a new window joins an existing group and is tagged.
 
 ## Rejected options
 
