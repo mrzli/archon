@@ -339,6 +339,22 @@ test('tmux edit reports a failed close, keeps that project and continues') do
   end
 end
 
+test('tmux edit reports a project whose session name is taken, opens and closes the rest, and saves the result') do
+  tmux_edit_fixture do |_, projects, context, selection_path|
+    _, b, c = projects
+    # An unmanaged session holds the name that project c needs.
+    FileUtils.mkdir_p(File.join(ENV['TMW_TMUX_STATE'], 'sessions', 'c'))
+    status, _, error = capture do
+      Tmux.run_workspaces_tmux(['edit'], **context, picker: recording_picker([b, c], []), confirm: ->(_) { true })
+    end
+    equal 1, status
+    assert error.include?('cloned/c') && error.include?('not managed by Archon'), error
+    equal %w[b c unmanaged], tmux_sessions
+    assert !File.exist?(File.join(ENV['TMW_TMUX_STATE'], 'sessions/c/managed')), 'edit took over the unmanaged session'
+    equal [b], Archon::WorkspaceProjects.load_selection(selection_path)['projects']
+  end
+end
+
 test('closing confirmation lists the projects and accepts only an explicit yes') do
   { "y\n" => true, "YES\n" => true, "\n" => false, "n\n" => false, '' => false }.each do |answer, expected|
     output = StringIO.new

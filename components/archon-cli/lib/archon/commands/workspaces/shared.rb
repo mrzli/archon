@@ -119,15 +119,13 @@ module Archon
       end
       wanted = selection.fetch('projects')
       closing = open.reject { |entry| wanted.include?(entry.fetch(:directory)) }
+      # Building the definitions first rejects conflicting names before anything changes.
+      opening = backend.fetch(:definitions).call(wanted - open_directories)
       unless closing.empty? || confirm.call(closing.map { |entry| project_label(entry.fetch(:directory), home) })
         puts 'Cancelled. Nothing was changed.'
         return 0
       end
-      opening = wanted - open_directories
-      status = 0
-      unless opening.empty?
-        status = start_projects(backend.fetch(:definitions).call(opening), backend.fetch(:create_backend).call)
-      end
+      status = opening.empty? ? 0 : open_edited_projects(opening, backend, home)
       closing.each do |entry|
         label = project_label(entry.fetch(:directory), home)
         if backend.fetch(:close_project).call(entry)
@@ -142,6 +140,20 @@ module Archon
       WorkspaceProjects.save_selection(state_path, WorkspaceProjects.load_selection(state_path)
         .merge('projects' => projects.select { |project| remaining.include?(project) }))
       status
+    end
+
+    # Reports a project that cannot open, such as one whose name another session holds, and continues.
+    def open_edited_projects(definitions, backend, home)
+      starter = backend.fetch(:create_backend).call
+      definitions.reduce(0) do |status, definition|
+        [status, start_projects([definition], starter)].max
+      rescue StandardError => error
+        warn "Failed to start #{backend.fetch(:resource_label)}: #{project_label(definition[:directory], home)}: #{error.message}"
+        1
+      end
+    rescue StandardError => error
+      warn "Failed to start #{backend.fetch(:resource_label)}s: #{error.message}"
+      1
     end
 
     def project_label(directory, home)
