@@ -10,5 +10,5 @@ settings. Order these blocks alphabetically by language identifier, such as
 Keep `home/.codex/AGENTS.md` independent of any skill collection or script.
 Describe the activity or the kind of skill, such as "review the change" or "a
 skill for writing text", not the name of a specific skill or script. That file
-already tells agents to use a skill that matches the task, so naming a skill
+already tells agents to use the skill that fits the task best, so naming a skill
 adds nothing.
