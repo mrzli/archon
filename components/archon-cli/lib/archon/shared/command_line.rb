@@ -5,7 +5,8 @@ module Archon
   #   name:       the word that selects the node.
   #   aliases:    other words that select it, such as a short form. Aliases that
   #               start with '-' are left out of command listings.
-  #   summary:    the node's line in its parent's command listing.
+  #   summary:    the node's line in its parent's command listing. A command without
+  #               one is not listed.
   #   hidden:     true leaves the node out of listings, completions, and help targets.
   #   help:       the node's own help: usage (lines), description and notes
   #               (paragraphs before and after the generated sections), and
@@ -165,11 +166,13 @@ module Archon
     def command_rows(node, prefix)
       return [] unless node[:commands]
       visible_children(node).flat_map do |child|
-        if child[:help] || !child[:commands]
-          shown = child.fetch(:aliases, []).reject { |word| word.start_with?('-') }
-          [["#{prefix}#{child.fetch(:name)}#{shown.empty? ? '' : " (#{shown.join(', ')})"}", child.fetch(:summary)]]
-        else
+        if child[:commands] && !child[:help]
           command_rows(child, "#{prefix}#{child.fetch(:name)} ")
+        elsif child[:summary]
+          shown = child.fetch(:aliases, []).reject { |word| word.start_with?('-') }
+          [["#{prefix}#{child.fetch(:name)}#{shown.empty? ? '' : " (#{shown.join(', ')})"}", child[:summary]]]
+        else
+          []
         end
       end
     end

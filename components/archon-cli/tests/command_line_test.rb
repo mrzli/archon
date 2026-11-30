@@ -15,7 +15,8 @@ def example_tree(calls = [])
         commands: [
           { name: 'conservation', commands: [
             { name: 'off', summary: 'Turn off', help_words: CommandLine::HELP_FLAGS, run: record.call('off') },
-            { name: 'on', summary: 'Turn on', help_words: CommandLine::HELP_FLAGS, run: record.call('on') }
+            { name: 'on', summary: 'Turn on', help_words: CommandLine::HELP_FLAGS, run: record.call('on') },
+            { name: 'unlisted', run: record.call('unlisted') }
           ] },
           { name: 'status', summary: "Show status\nover two lines", help_words: CommandLine::HELP_FLAGS, run: record.call('status') }
         ] },
@@ -160,6 +161,7 @@ test('completions offer whole matching choices, with dash words only after a das
   equal %w[-h --help], complete.call('-')
   equal %w[conservation status help], complete.call('battery', '')
   equal %w[off on], complete.call('battery', 'conservation', 'o')
+  equal %w[off on unlisted help], complete.call('battery', 'conservation', '')
   equal %w[start status help], complete.call('grp', '')
   equal %w[--ai], complete.call('grp', 'start', '-')
   equal [], complete.call('grp', 'start', '')
