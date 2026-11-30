@@ -1,3 +1,4 @@
+require_relative '../../shared/command_line'
 require_relative '../../shared/process'
 require_relative '../setup/setup'
 require_relative 'claude'
@@ -7,33 +8,32 @@ module Archon
   module Agents
     extend self
 
-    HELP = <<~TEXT.chomp.freeze
-      Usage: archon agents <reload|restart>
+    USAGE_ERROR = "Expected reload or restart.\n\n%<help>s".freeze
 
-      Commands:
-        reload   Run Archon setup, then restart all agent sessions
-        restart  Restart all Claude Code and Codex CLI sessions
-
-      Restart covers agent sessions in running Herdr and tmux sessions.
-      Run from a separate shell with agent sessions idle and input boxes empty.
-      Claude resumes each session's conversation; Codex resumes the latest one in each directory.
-      Each session continues in its existing pane. No selection or confirmation.
-    TEXT
+    COMMAND = {
+      name: 'agents', aliases: ['g'], summary: 'Restart agent sessions, optionally after setup',
+      help: {
+        usage: ['archon agents <reload|restart>'],
+        notes: <<~TEXT.chomp
+          Restart covers agent sessions in running Herdr and tmux sessions.
+          Run from a separate shell with agent sessions idle and input boxes empty.
+          Claude resumes each session's conversation; Codex resumes the latest one in each directory.
+          Each session continues in its existing pane. No selection or confirmation.
+        TEXT
+      },
+      errors: { missing: USAGE_ERROR, unknown: USAGE_ERROR, arguments: USAGE_ERROR },
+      entry: ->(arguments, _) { Agents.run_agents(arguments) },
+      commands: [
+        { name: 'help', hidden: true, kind: :help, target: true },
+        { name: 'reload', summary: 'Run Archon setup, then restart all agent sessions', help_words: CommandLine::HELP_FLAGS,
+          run: ->(_, context) { Agents.reload(setup: context[:setup], run: context[:run]) } },
+        { name: 'restart', summary: 'Restart all Claude Code and Codex CLI sessions', help_words: CommandLine::HELP_FLAGS,
+          run: ->(_, context) { context[:restart].call } }
+      ]
+    }.freeze
 
     def run_agents(arguments, restart: method(:restart), setup: Setup.method(:run_setup), run: Shared.method(:run_process))
-      help = [%w[help], %w[-h], %w[--help]]
-      %w[reload restart].each { |command| help.push(['help', command], [command, '-h'], [command, '--help']) }
-      if help.include?(arguments)
-        puts HELP
-        return 0
-      end
-      case arguments
-      when ['restart'] then restart.call
-      when ['reload'] then reload(setup: setup, run: run)
-      else
-        warn "Expected reload or restart.\n\n#{HELP}"
-        2
-      end
+      CommandLine.run(COMMAND, arguments, { restart: restart, setup: setup, run: run })
     end
 
     # A failed Claude restart does not prevent the Codex restart; Ctrl+C cancels both.
