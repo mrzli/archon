@@ -82,14 +82,15 @@ end
 test('projects sync skips reserved repository names and leaves local reserved folders alone') do
   fixture do |fixture|
     fake_github(fixture)
-    ENV['TEST_ORG_REPOS'] = "1\tAlphaOrg/.github\tunused\tfalse\tpublic"
+    ENV['TEST_ORG_REPOS'] = "1\tAlphaOrg/.github\tunused\tfalse\tpublic\n2\tAlphaOrg/.claude\tunused\tfalse\tpublic"
     local = File.join(fixture[:home], 'projects/personal/AlphaOrg/.claude')
     FileUtils.mkdir_p(File.join(local, '.git'))
     result = run_archon(%w[projects sync])
     equal 0, result[:status]
-    equal "Synchronizing 1 repositories...\n[1/1] AlphaOrg/.github  skipped: reserved repository name\n", result[:stdout]
+    equal "Synchronizing 2 repositories...\n[1/2] AlphaOrg/.claude  skipped: reserved repository name\n" \
+          "[2/2] AlphaOrg/.github  skipped: reserved repository name\n", result[:stdout]
     assert !File.exist?(File.join(fixture[:home], 'projects/personal/AlphaOrg/.github'))
-    assert File.directory?(File.join(local, '.git'))
+    equal ['.git'], Dir.children(local)
   end
 end
 

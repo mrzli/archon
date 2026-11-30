@@ -2,7 +2,7 @@ require_relative 'test_helpers'
 
 Libraries = Archon::Libraries
 
-test('library graph discovers immediate repositories except dot repositories and all dependency fields') do
+test('library graph skips dot repositories and reads all dependency fields of immediate repositories') do
   fixture do |fixture|
     manifest = { 'name' => '@mrzli-jslib/app' }
     Libraries::DEPENDENCY_FIELDS.each_with_index do |field, index|
