@@ -31,10 +31,29 @@ def split_words(line)
   words
 end
 
+# Only these variables reach the shell, so the user's completion files, such as
+# those under ~/.local/share/bash-completion or beside a PATH directory, cannot
+# affect a test.
+def test_env(root, path_dirs = [])
+  {
+    'HOME' => root,
+    'PATH' => (path_dirs + ['/usr/bin', '/bin']).join(':'),
+    'XDG_DATA_HOME' => "#{root}/.local/share",
+    'BASH_COMPLETION_USER_DIR' => "#{root}/.local/share/bash-completion",
+    'BASH_COMPLETION_USER_FILE' => "#{root}/.bash_completion",
+    'GIT_CONFIG_GLOBAL' => '/dev/null',
+    'GIT_CONFIG_SYSTEM' => '/dev/null'
+  }
+end
+
 # Returns the lines of COMPREPLY, plus "NOSPACE" when the function asked bash
 # not to add a space, or "UNREGISTERED" when the command has no completion.
+# A `|` in the line marks the cursor; without one, the cursor is at the end.
 def complete(root, line, path_dirs: [], &setup)
+  point = line.index('|') || line.length
+  line = line.delete('|')
   words = split_words(line)
+  cword = split_words(line[0...point]).length - 1
   script = <<~BASH
     source #{BASH_COMPLETION.shellescape}
     export XDG_CONFIG_HOME=#{File.dirname(BASHRC, 2).shellescape}
@@ -43,9 +62,9 @@ def complete(root, line, path_dirs: [], &setup)
     nospace=
     compopt() { [[ "$*" == *nospace* ]] && nospace=1; return 0; }
     COMP_WORDS=(#{words.shelljoin})
-    COMP_CWORD=#{words.length - 1}
+    COMP_CWORD=#{cword}
     COMP_LINE=#{line.shellescape}
-    COMP_POINT=${#COMP_LINE}
+    COMP_POINT=#{point}
     spec=$(complete -p "${COMP_WORDS[0]##*/}" 2>/dev/null) || { echo UNREGISTERED; exit 0; }
     function_name=${spec#*-F }
     function_name=${function_name%% *}
@@ -55,13 +74,8 @@ def complete(root, line, path_dirs: [], &setup)
     [[ -n $nospace ]] && echo NOSPACE
     exit 0
   BASH
-  env = {
-    'HOME' => root,
-    'PATH' => (path_dirs + [ENV.fetch('PATH')]).join(':'),
-    'GIT_CONFIG_GLOBAL' => '/dev/null',
-    'GIT_CONFIG_SYSTEM' => '/dev/null'
-  }
-  output, status = Open3.capture2e(env, 'bash', '--noprofile', '--norc', '-c', script, chdir: root)
+  output, status = Open3.capture2e(test_env(root, path_dirs), 'bash', '--noprofile', '--norc', '-c', script,
+                                   chdir: root, unsetenv_others: true)
   assert status.success?, output
   output.lines.map(&:chomp)
 end
@@ -112,10 +126,27 @@ TESTS = {
     assert_equal %w[build run], complete(root, "#{root}/bin/dev ")
   end,
 
-  'dev falls back to file names for a command that is not bin/dev' => lambda do |root|
-    write_executable("#{root}/tool/dev", FAKE_PROGRAM)
+  'dev never runs a command that is not bin/dev and completes file names' => lambda do |root|
+    marker = "#{root}/ran"
+    sentinel = "touch #{marker.shellescape}; printf 'words\\nSENTINEL\\n'"
+    write_executable("#{root}/tool/dev", sentinel)
+    write_executable("#{root}/pathdir/dev", sentinel)
     File.write("#{root}/alpha.txt", '')
     assert_equal ['alpha.txt'], complete(root, './tool/dev alp')
+    assert_equal ['alpha.txt'], complete(root, 'dev alp', path_dirs: ["#{root}/pathdir"])
+    assert !File.exist?(marker), 'a dev that is not bin/dev was run'
+  end,
+
+  'a command word with a leading ~ is expanded' => lambda do |root|
+    write_executable("#{root}/x/bin/dev", FAKE_PROGRAM)
+    assert_equal %w[build run], complete(root, '~/x/bin/dev ')
+  end,
+
+  'the program gets the current word only up to the cursor' => lambda do |root|
+    write_executable("#{root}/bin/dev", FAKE_PROGRAM)
+    assert_equal ['run'], complete(root, './bin/dev ru|n')
+    assert_equal ['run'], complete(root, './bin/dev ru|n --fast')
+    assert_equal ['code'], complete(root, './bin/dev verify --kind=co|de')
   end,
 
   'dev falls back to file names when bin/dev is not an executable file' => lambda do |root|
@@ -211,7 +242,7 @@ def complete_registration(root, name)
     complete -p #{name.shellescape} 2>/dev/null | sed -n 's/.* -F \\([^ ]*\\) .*/\\1/p'
     exit 0
   BASH
-  output, = Open3.capture2e({ 'HOME' => root }, 'bash', '--noprofile', '--norc', '-c', script)
+  output, = Open3.capture2e(test_env(root), 'bash', '--noprofile', '--norc', '-c', script, unsetenv_others: true)
   output.lines.map(&:chomp)
 end
 

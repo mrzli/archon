@@ -168,12 +168,16 @@ _archon_complete_program() {
   local cur words cword
   # Keeps a word such as `--kind=co` whole, although COMP_WORDBREAKS splits it.
   _comp_get_words -n =: cur words cword || return
+  ((cword > 0)) || return 0
 
   # bash replaces only the part of the word after the last `=` or `:`.
   local replaced=${cur##*[=:]}
   local kept=${cur%"$replaced"}
 
-  local command_word=${words[0]}
+  # A command word such as `~/x/bin/dev` reaches completion unexpanded.
+  local REPLY
+  _comp_expand_tilde "${words[0]}"
+  local command_word=$REPLY
   if [[ ${command_word##*/} == dev ]]; then
     if [[ $command_word != bin/dev && $command_word != */bin/dev ||
       ! -f $command_word || ! -x $command_word ]]; then
@@ -183,8 +187,9 @@ _archon_complete_program() {
     fi
   fi
 
+  # cur holds only the part of the word before the cursor.
   local output
-  output=$("$command_word" __complete "${words[@]:1:cword}" 2>/dev/null) || return 0
+  output=$("$command_word" __complete "${words[@]:1:cword-1}" "$cur" 2>/dev/null) || return 0
 
   case ${output%%$'\n'*} in
     words)
