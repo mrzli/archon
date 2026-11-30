@@ -39,6 +39,7 @@ def test_env(root, path_dirs = [])
     'HOME' => root,
     'PATH' => (path_dirs + ['/usr/bin', '/bin']).join(':'),
     'XDG_DATA_HOME' => "#{root}/.local/share",
+    'XDG_DATA_DIRS' => '/usr/share',
     'BASH_COMPLETION_USER_DIR' => "#{root}/.local/share/bash-completion",
     'BASH_COMPLETION_USER_FILE' => "#{root}/.bash_completion",
     'GIT_CONFIG_GLOBAL' => '/dev/null',
@@ -113,8 +114,8 @@ def with_root
 end
 
 def git(root, *args)
-  _, status = Open3.capture2e({ 'GIT_CONFIG_GLOBAL' => '/dev/null', 'GIT_CONFIG_SYSTEM' => '/dev/null' },
-                              'git', '-C', root, '-c', 'user.name=t', '-c', 'user.email=t@example.com', *args)
+  _, status = Open3.capture2e(test_env(root), 'git', '-C', root, '-c', 'user.name=t', '-c', 'user.email=t@example.com',
+                              *args, unsetenv_others: true)
   assert status.success?, "git #{args.join(' ')} failed"
 end
 
