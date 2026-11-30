@@ -1,3 +1,4 @@
+require_relative '../../shared/command_line'
 require_relative '../../shared/process'
 
 module Archon
@@ -6,23 +7,26 @@ module Archon
 
     # The Archon checkout that setup runs from, relative to the home directory.
     REPOSITORY = 'projects/personal/mrzli/archon'
-    HELP = <<~TEXT.chomp.freeze
-      Usage: archon setup
-
-      Run Archon setup from ~/#{REPOSITORY}. Works from any directory.
-      Running agent sessions keep their configuration; use archon agents reload to restart them as well.
-    TEXT
+    COMMAND = {
+      name: 'setup', summary: 'Run Archon setup from any directory',
+      help: {
+        usage: ['archon setup'],
+        description: <<~TEXT.chomp
+          Run Archon setup from ~/#{REPOSITORY}. Works from any directory.
+          Running agent sessions keep their configuration; use archon agents reload to restart them as well.
+        TEXT
+      },
+      errors: { arguments: "Unexpected argument: %<first>s\n\n%<help>s" },
+      help_words: CommandLine::HELP_WORDS,
+      entry: ->(arguments, _) { Setup.run_setup(arguments) },
+      run: ->(_, context) { Setup.setup(**context) }
+    }.freeze
 
     def run_setup(arguments, home: Dir.home, run: Shared.method(:run_process))
-      if [%w[help], %w[-h], %w[--help]].include?(arguments)
-        puts HELP
-        return 0
-      end
-      unless arguments.empty?
-        warn "Unexpected argument: #{arguments.first}\n\n#{HELP}"
-        return 2
-      end
+      CommandLine.run(COMMAND, arguments, { home: home, run: run })
+    end
 
+    def setup(home:, run:)
       script = File.join(home, REPOSITORY, 'setup.sh')
       raise "Archon setup not found: #{script}" unless File.file?(script)
       result = run.call(script, [], stdio: :inherit)
