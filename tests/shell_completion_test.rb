@@ -147,9 +147,20 @@ TESTS = {
     File.write("#{root}/alpha.txt", '')
     write_executable("#{root}/bin/dev", sentinel)
     assert_equal ['alpha.txt'], complete(root, './bin/dev alp')
-    write_executable("#{root}/bin/dev", "#{'#' * 1100}\n#{MARKER}\n#{sentinel}")
+    # write_executable adds a 12-byte shebang line; MARKER starts with "# ".
+    # With 981 padding bytes the marker text ends at byte 1024, with 982 at 1025.
+    write_executable("#{root}/bin/dev", "#{'#' * 982}#{MARKER}\n#{sentinel}")
+    assert_equal ['alpha.txt'], complete(root, './bin/dev alp')
+    write_executable("#{root}/bin/dev", "#{"\0" * 1100}\n#{MARKER}\n#{sentinel}")
+    assert_equal ['alpha.txt'], complete(root, './bin/dev alp')
+    write_executable("#{root}/bin/dev", "#{MARKER}\n#{sentinel}")
+    FileUtils.chmod(0o311, "#{root}/bin/dev")
     assert_equal ['alpha.txt'], complete(root, './bin/dev alp')
     assert !File.exist?(marker), 'a bin/dev without the marker was run'
+    write_executable("#{root}/bin/dev", "#{'#' * 981}#{MARKER}\n#{sentinel}")
+    assert_equal ['SENTINEL'], complete(root, './bin/dev alp')
+    assert File.exist?(marker), 'a bin/dev with the marker at the limit was not run'
+    File.delete(marker)
     write_executable("#{root}/bin/dev", "#{MARKER}\n#{sentinel}")
     assert_equal ['SENTINEL'], complete(root, './bin/dev alp')
     assert File.exist?(marker), 'a bin/dev with the marker was not run'

@@ -180,12 +180,13 @@ _archon_complete_program() {
   local command_word=$REPLY
   if [[ ${command_word##*/} == dev ]]; then
     # A bin/dev is run only when its first 1024 bytes declare support.
-    local head=
+    local prefix=
     if [[ ($command_word == bin/dev || $command_word == */bin/dev) &&
       -f $command_word && -x $command_word ]]; then
-      LC_ALL=C read -r -d '' -N 1024 head <"$command_word" 2>/dev/null
+      # Exactly the first 1024 bytes; NUL bytes are dropped after reading.
+      prefix=$(head -c 1024 -- "$command_word" 2>/dev/null | tr -d '\0')
     fi
-    if [[ $head != *'archon-completion: __complete'* ]]; then
+    if [[ $prefix != *'archon-completion: __complete'* ]]; then
       cur=$replaced
       _comp_compgen_filedir
       return

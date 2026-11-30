@@ -12,9 +12,8 @@ program, so each program owns its completions.
   declares support. Any other `dev` gets file name completion and is never
   run.
 
-A `bin/dev` declares support with a line containing
-`archon-completion: __complete` within its first 1024 bytes, usually a comment
-near the top:
+A `bin/dev` declares support when its first 1024 bytes contain the text
+`archon-completion: __complete`, usually as a comment near the top:
 
 ```bash
 #!/usr/bin/env bash
