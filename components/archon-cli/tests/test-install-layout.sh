@@ -84,7 +84,8 @@ test_repeated_overlay_copy() {
   assert_equals "$archon_output" "$alias_output" || return
   # The overlay manages an owner folder's instructions, so that folder exists before any clone.
   assert_equals $'~/projects/personal/mrzli-jslib' "$archon_output" || return
-  assert_exists "$home/projects/personal/mrzli-jslib/AGENTS.md" || return
+  assert_equals $'personal\npersonal/mrzli-jslib\npersonal/mrzli-jslib/AGENTS.md' \
+    "$(find "$home/projects" -mindepth 1 -printf '%P\n' | sort)" || return
 
   mkdir -p "$home/projects/cloned/plain folder" "$home/projects/personal/owner/plain" || return
   archon_output="$(cd "$home" && HOME="$home" .local/bin/archon workspaces list)" || return

@@ -4,7 +4,9 @@ Projects = Archon::WorkspaceProjects
 
 test('workspace list uses shared discovery and aliases without external commands or filesystem changes') do
   fixture do |fixture|
-    equal 0, run_archon(%w[w list])[:status]
+    empty = run_archon(%w[w list])
+    equal 0, empty[:status]
+    equal "No projects found under ~/projects/cloned or ~/projects/personal.\n", empty[:stdout]
     assert !File.exist?(File.join(fixture[:home], 'projects'))
     paths = %w[cloned/one personal/owner/two].map { |relative| workspace_directory(fixture, relative) }
     paths = (paths + [File.join(fixture[:home], 'projects/personal/owner')]).sort
