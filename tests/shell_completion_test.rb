@@ -87,8 +87,11 @@ def write_executable(path, body)
   FileUtils.chmod(0o755, path)
 end
 
+MARKER = '# archon-completion: __complete'
+
 # The fake program answers by the last word, so each case names its behavior.
 FAKE_PROGRAM = <<~'BASH'.freeze
+  # archon-completion: __complete
   [[ $1 == __complete ]] || { echo "unknown command: $1" >&2; exit 1; }
   shift
   echo "debug output that must not reach the terminal" >&2
@@ -136,6 +139,20 @@ TESTS = {
     assert_equal ['alpha.txt'], complete(root, './tool/dev alp')
     assert_equal ['alpha.txt'], complete(root, 'dev alp', path_dirs: ["#{root}/pathdir"])
     assert !File.exist?(marker), 'a dev that is not bin/dev was run'
+  end,
+
+  'a bin/dev without the marker in its first 1024 bytes is never run' => lambda do |root|
+    marker = "#{root}/ran"
+    sentinel = "touch #{marker.shellescape}; printf 'words\\nSENTINEL\\n'"
+    File.write("#{root}/alpha.txt", '')
+    write_executable("#{root}/bin/dev", sentinel)
+    assert_equal ['alpha.txt'], complete(root, './bin/dev alp')
+    write_executable("#{root}/bin/dev", "#{'#' * 1100}\n#{MARKER}\n#{sentinel}")
+    assert_equal ['alpha.txt'], complete(root, './bin/dev alp')
+    assert !File.exist?(marker), 'a bin/dev without the marker was run'
+    write_executable("#{root}/bin/dev", "#{MARKER}\n#{sentinel}")
+    assert_equal ['SENTINEL'], complete(root, './bin/dev alp')
+    assert File.exist?(marker), 'a bin/dev with the marker was not run'
   end,
 
   'a command word with a leading ~ is expanded' => lambda do |root|

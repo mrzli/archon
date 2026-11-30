@@ -179,8 +179,13 @@ _archon_complete_program() {
   _comp_expand_tilde "${words[0]}"
   local command_word=$REPLY
   if [[ ${command_word##*/} == dev ]]; then
-    if [[ $command_word != bin/dev && $command_word != */bin/dev ||
-      ! -f $command_word || ! -x $command_word ]]; then
+    # A bin/dev is run only when its first 1024 bytes declare support.
+    local head=
+    if [[ ($command_word == bin/dev || $command_word == */bin/dev) &&
+      -f $command_word && -x $command_word ]]; then
+      LC_ALL=C read -r -d '' -N 1024 head <"$command_word" 2>/dev/null
+    fi
+    if [[ $head != *'archon-completion: __complete'* ]]; then
       cur=$replaced
       _comp_compgen_filedir
       return

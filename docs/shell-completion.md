@@ -7,9 +7,22 @@ program, so each program owns its completions.
 ## Which program is asked
 
 - `arc` and `archon`: the command as typed, with a leading `~` expanded.
-- `dev`: only when the command word is `bin/dev` or ends in `/bin/dev` and
-  names an executable file, such as `./bin/dev` or `~/x/bin/dev`. Any other
-  `dev` gets file name completion and is never run.
+- `dev`: only when the command word is `bin/dev` or ends in `/bin/dev`, names
+  an executable file, such as `./bin/dev` or `~/x/bin/dev`, and that file
+  declares support. Any other `dev` gets file name completion and is never
+  run.
+
+A `bin/dev` declares support with a line containing
+`archon-completion: __complete` within its first 1024 bytes, usually a comment
+near the top:
+
+```bash
+#!/usr/bin/env bash
+# archon-completion: __complete
+```
+
+Without that line, the file is never run on Tab, so a `bin/dev` that does not
+implement `__complete`, such as one that starts a server, is unaffected.
 
 ## The `__complete` command
 
