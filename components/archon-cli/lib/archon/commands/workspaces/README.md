@@ -7,7 +7,8 @@ Every direct directory under `~/projects/cloned` is a project. Under
 `~/projects/personal`, each owner or organization directory is a project, and
 so is each directory directly under it. An owner project lets one workspace
 work across that owner's repositories. Discovery does not search deeper,
-require Git, or follow directory symlinks. Projects are sorted alphabetically,
+require Git, follow directory symlinks, or list hidden directories, whose
+names start with `.`. Projects are sorted alphabetically,
 each owner followed by its projects. All backends share this discovery and
 project checklist.
 

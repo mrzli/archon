@@ -19,7 +19,7 @@ module Archon
 
     def project_directories(root)
       return [] unless File.directory?(root) && !File.symlink?(root)
-      Dir.children(root).map { |name| File.join(root, name) }
+      Dir.children(root).reject { |name| name.start_with?('.') }.map { |name| File.join(root, name) }
          .select { |path| File.directory?(path) && !File.symlink?(path) }
     end
 

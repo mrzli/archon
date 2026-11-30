@@ -20,11 +20,14 @@ test('workspace list uses shared discovery and aliases without external commands
   end
 end
 
-test('discovery lists owner directories and their children without requiring Git or following symlinks') do
+test('discovery lists owner directories and their children without requiring Git, following symlinks, or listing hidden folders') do
   fixture do |fixture|
     home = fixture[:home]
     equal [], Projects.discover_projects(home)
-    expected = %w[cloned/z cloned/.hidden cloned/owner personal/owner/a personal/owner/space\ project].map do |relative|
+    expected = %w[cloned/z cloned/owner personal/owner/a personal/owner/space\ project].map do |relative|
+      workspace_directory(fixture, relative)
+    end
+    %w[cloned/.hidden personal/.hidden-owner/project personal/owner/.claude/worktrees].each do |relative|
       workspace_directory(fixture, relative)
     end
     workspace_directory(fixture, 'cloned/owner/deep/nested')
