@@ -76,10 +76,11 @@ skills of its own, and it has none yet. Planned layout, taken up when the first
 skill for that folder is needed:
 
 - Put each skill at `.agents/skills/<name>/SKILL.md`, which Codex reads.
-- Add a relative symlink at `.claude/skills/<name>`, which Claude reads.
+- Add a relative symlink at `.claude/skills/<name>` to `../../.agents/skills/<name>`,
+  which Claude reads.
 - Add `.agents/skills` and `.claude/skills` to `data/home-replace-directories.txt`,
   so skills removed from Archon are also deleted on the machine.
 - Test with the first skill how Codex finds skills outside a Git repository.
-  The docs do not say, and both tools look for skills only at a repository root,
-  so sessions inside a library do not see these skills.
+  The docs do not cover a folder outside a repository. Inside a library, both
+  tools stop at the repository root, so sessions there do not see these skills.
 - Create no empty skill folders before a skill exists.
