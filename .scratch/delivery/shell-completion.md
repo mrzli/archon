@@ -15,15 +15,20 @@ Design: [shell-completion.md](../design/shell-completion.md). User branch:
 - Footprint: `data/home/.config/archon/bashrc`, `docs/shell-completion.md`,
   tests for the bashrc (under `setup/tests/` or `tests/`).
 - Depends on: none.
-- Status: in progress, started 03:30.
+- Status: integrated on `shell-completion`.
+- Commits: 4657f1e, 20dfb59, 4244a8f, b9afa35 (rebased).
+- Times: integrated 03:44; implementer 6 min 55 s, fixer 5 min 7 s.
+- Measurements: Sonnet implementer; review 0 blocking, 1 major, 2 minor,
+  2 nits; fixed on Opus in one round, its review 1 minor and 1 nit, fixed.
 
 ## 2. `arc` command descriptions and `__complete`
 
 - Decision: step 2 of the design.
-- Model: to choose when it starts.
+- Model: Opus, a refactor across the whole CLI whose description format is
+  still a design detail.
 - Footprint: `components/archon-cli/`.
 - Depends on: 1 (agreed order; shares the contract doc).
-- Status: agreed.
+- Status: in progress, started 03:44.
 
 ## 3. Managed AGENTS.md for the mrzli-jslib owner folder, and its skills plan
 
@@ -35,7 +40,7 @@ Design: [shell-completion.md](../design/shell-completion.md). User branch:
 - Model: Haiku, documentation only.
 - Footprint: `data/home/projects/`, `data/AGENTS.md`, `.scratch/backlog.md`.
 - Depends on: none.
-- Status: in progress, started 03:37.
+- Status: integrated on `jslib-owner-folder`; awaiting merge approval.
 
 ## 4. Skip hidden folders in project discovery
 
@@ -46,4 +51,4 @@ Design: [shell-completion.md](../design/shell-completion.md). User branch:
 - Footprint: `workspaces/project_selection.rb`, `tests/workspaces_test.rb`, the
   workspaces README.
 - Depends on: 3 (same branch).
-- Status: in progress, started 03:37.
+- Status: integrated on `jslib-owner-folder`; awaiting merge approval.
