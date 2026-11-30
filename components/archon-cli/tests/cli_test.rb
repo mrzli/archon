@@ -68,6 +68,44 @@ test('help, aliases, and nested command help work without external commands') do
   end
 end
 
+test('__complete offers commands, short forms, options, and values for the word before the cursor') do
+  fixture do |fixture|
+    %w[git gh bun tmux herdr systemctl lsblk].each do |name|
+      write_executable(File.join(fixture[:bin], name), "#!/bin/sh\necho unexpected >> \"$HOME/unexpected-command\"\nexit 99\n")
+    end
+    {
+      [''] => %w[admin a agents g drives d help h projects p setup workspaces w],
+      ['w'] => %w[workspaces w],
+      ['-'] => %w[-h --help],
+      ['w', ''] => %w[herdr h list tmux t visual-studio-code vsc help],
+      %w[workspaces vsc s] => %w[start stop],
+      ['p', 'libs', ''] => %w[build graph help],
+      %w[p help s] => %w[secrets status sync],
+      %w[a battery conservation o] => %w[off on],
+      %w[p delete -] => %w[-n --dry-run -h --help],
+      %w[p status --] => %w[--fetch --help],
+      ['w', 't', 'start', '-'] => %w[--ai],
+      ['w', 't', 'start', '--ai', ''] => %w[claude codex],
+      %w[w h restart --ai c] => %w[claude codex],
+      ['setup', ''] => %w[help]
+    }.each do |words, choices|
+      result = run_archon(['__complete', *words])
+      equal [0, "words\n#{choices.join("\n")}\n", ''], result.values_at(:status, :stdout, :stderr)
+    end
+    [[], ['x'], ['unknown', ''], ['w', 'x', ''], ['__'], ['__complete', ''], ['w', 'h', 'start', '--ai', 'codex', ''],
+     ['w', 'h', 'start', '--ai='], ['p', 'status', '--fetch', '--f'], ['help', ''], ['w', 'h', 'stop', '-']].each do |words|
+      result = run_archon(['__complete', *words])
+      equal [1, '', ''], result.values_at(:status, :stdout, :stderr)
+    end
+    assert !File.exist?(File.join(fixture[:home], 'unexpected-command'))
+  end
+end
+
+test('__complete stays out of help') do
+  [['--help'], %w[help]].each { |arguments| assert !run_cli(arguments)[:stdout].include?('__complete') }
+  equal 2, run_cli(%w[help __complete])[:status]
+end
+
 test('the executable preserves CLI output and exit codes for errors, help, and aliases') do
   fixture do
     [[], ['unknown'], %w[w h start --group invalid], %w[p libs status],

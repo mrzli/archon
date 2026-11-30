@@ -40,6 +40,8 @@ archon workspaces visual-studio-code <start|stop>
 `arc` is an exact alias for `archon`, so `arc projects status` and
 `archon projects status` are equivalent.
 
+In a shell with the managed bashrc, Tab completes commands, short aliases, options, and option values.
+
 Direct subcommands also have short aliases: `a` for `admin`, `d` for `drives`, `g` for `agents`, `h` for `help`,
 `p` for `projects`, and `w` for `workspaces`. These work with both `archon` and `arc`, for example:
 

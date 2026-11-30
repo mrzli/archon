@@ -212,6 +212,13 @@ TESTS = {
     assert_equal [''], complete(root, 'arc ', path_dirs: ["#{root}/pathdir"])
   end,
 
+  'the real arc completes its commands, short forms, and option values' => lambda do |root|
+    cli_bin = File.expand_path('../components/archon-cli/bin', __dir__)
+    assert_equal %w[start stop], complete(root, 'arc w h st', path_dirs: [cli_bin]).sort
+    assert_equal ['codex'], complete(root, 'archon workspaces tmux start --ai co', path_dirs: [cli_bin])
+    assert_equal ['--dry-run'], complete(root, 'arc p prune --d', path_dirs: [cli_bin])
+  end,
+
   'git aliases are registered when plain and skipped when complex' => lambda do |root|
     registered = %w[gco gstp gst gcb gcn!]
     skipped = %w[gpsup gfagl glod ll]

@@ -95,6 +95,9 @@ test_repeated_overlay_copy() {
   alias_output="$(cd "$home" && HOME="$home" .local/bin/arc w vsc --help)" || return
   assert_equals "$archon_output" "$alias_output" || return
 
+  alias_output="$(cd "$home" && HOME="$home" .local/bin/arc __complete w h start --ai '')" || return
+  assert_equals $'words\nclaude\ncodex' "$alias_output" || return
+
   cmp -- "$archon_cli_source/bin/archon" "$home/.local/bin/archon" || return
 
   local expected_files installed_files path

@@ -14,6 +14,8 @@ module Archon
     help: { usage: ['archon <command> [options]'] },
     errors: { missing: "Missing command.\n\n%<help>s", unknown: "Unknown command: %<word>s\n\n%<help>s" },
     commands: [
+      # Shell completion; see docs/shell-completion.md.
+      { name: '__complete', hidden: true, entry: ->(words, _) { CommandLine.print_completions(COMMAND, words) } },
       Admin::COMMAND,
       Agents::COMMAND,
       Drives::COMMAND,
