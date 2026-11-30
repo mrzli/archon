@@ -18,7 +18,7 @@ usage_cases = [%w[h extra], %w[p s], %w[l b], %w[libs graph], %w[w s], %w[wt s],
 end
 usage_cases.concat([%w[projects], %w[projects unknown], %w[projects global], %w[projects help unknown],
                     %w[projects help status extra]])
-%w[delete prune remote status sync].each { |command| usage_cases << ['projects', command, '--invalid'] }
+%w[delete prune refresh-list remote status sync].each { |command| usage_cases << ['projects', command, '--invalid'] }
 usage_cases.concat([%w[projects libs], %w[projects libs unknown], %w[projects libs status], %w[projects libs help unknown],
                     %w[projects libs help build extra], %w[projects libs build --invalid], %w[projects libs graph extra]])
 usage_cases.each do |arguments|
@@ -56,7 +56,7 @@ test('help, aliases, and nested command help work without external commands') do
       end
       equal result, run_cli(['w', short, '--help'])
     end
-    [['projects', %w[delete libs prune remote status sync help]], [%w[projects libs], %w[build graph help]]].each do |prefix, commands|
+    [['projects', %w[delete libs prune refresh-list remote status sync help]], [%w[projects libs], %w[build graph help]]].each do |prefix, commands|
       commands.each do |command|
         result = run_cli([*prefix, 'help', command])
         equal 0, result[:status]

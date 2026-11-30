@@ -1,6 +1,7 @@
 require_relative 'command'
 require_relative 'github_inventory'
 require_relative 'libs/libs'
+require_relative 'refresh_list'
 require_relative 'secrets/secrets'
 require_relative 'sync_workflow'
 require_relative 'destructive_workflows'

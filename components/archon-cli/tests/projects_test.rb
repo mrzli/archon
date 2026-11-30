@@ -107,3 +107,35 @@ test('projects sync refuses an occupied clone destination and preserves its file
     equal 'safe', File.read(File.join(destination, 'keep'))
   end
 end
+
+[[nil, 0, nil], ['7', 1, 'npm exited with status 7']].each do |failure, status, message|
+  test("projects refresh-list runs the list repository's refresh script#{failure ? ' and reports its failure' : ''}") do
+    fixture do |fixture|
+      repository = File.join(fixture[:home], 'projects/personal/mrzli/repos')
+      FileUtils.mkdir_p(File.join(repository, '.git'))
+      write_executable(File.join(fixture[:bin], 'npm'), <<~'SH')
+        #!/bin/sh
+        printf '%s\t%s\n' "$PWD" "$*" >> "$HOME/npm-calls"
+        echo 'refresh output'
+        exit "${TEST_NPM_STATUS:-0}"
+      SH
+      result = run_archon(%w[projects refresh-list], 'TEST_NPM_STATUS' => failure)
+      equal status, result[:status]
+      equal "refresh output\n", result[:stdout]
+      equal ["#{repository}\trun refresh"], File.readlines(File.join(fixture[:home], 'npm-calls'), chomp: true)
+      equal(message ? "Could not refresh mrzli/repos: #{message}\n" : '', result[:stderr])
+    end
+  end
+end
+
+test('projects refresh-list requires a local list repository and runs nothing without it') do
+  fixture do |fixture|
+    write_executable(File.join(fixture[:bin], 'npm'), "#!/bin/sh\ntouch \"$HOME/npm-called\"\n")
+    FileUtils.mkdir_p(File.join(fixture[:home], 'projects/personal/mrzli/repos'))
+    result = run_archon(%w[projects refresh-list])
+    equal 1, result[:status]
+    assert result[:stderr].include?('mrzli/repos was not found'), result[:stderr]
+    assert result[:stderr].include?('archon projects sync'), result[:stderr]
+    assert !File.exist?(File.join(fixture[:home], 'npm-called'))
+  end
+end

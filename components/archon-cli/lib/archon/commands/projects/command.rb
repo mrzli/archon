@@ -30,6 +30,15 @@ module Archon
                   help_option: HELP_OPTION },
           help_words: CommandLine::HELP_FLAGS, options: [DRY_RUN],
           run: ->(options, context) { Projects.delete_repositories('prune', dry_run: options.key?('--dry-run'), root: context[:root], required_root: context[:required_root]) } },
+        { name: 'refresh-list', summary: 'Regenerate and push the repository list in mrzli/repos',
+          help: { usage: ['archon projects refresh-list [options]'],
+                  description: <<~TEXT.chomp,
+                    Regenerate the repository list in mrzli/repos, then commit and push it.
+
+                    Runs "npm run refresh" in that repository, which defines the steps.
+                  TEXT
+                  help_option: HELP_OPTION },
+          help_words: CommandLine::HELP_FLAGS, run: ->(_, context) { Projects.refresh_list(context[:root]) } },
         { name: 'remote', summary: 'List included repositories owned by the GitHub user',
           help: { usage: ['archon projects remote [options]'],
                   description: 'List included repositories owned by the authenticated GitHub user.', help_option: HELP_OPTION },

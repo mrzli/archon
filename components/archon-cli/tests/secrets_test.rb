@@ -175,7 +175,7 @@ test('secrets help and usage errors') do
     assert run_archon(%w[projects secrets help sync])[:stdout].include?('Usage: archon projects secrets sync')
     assert run_archon(%w[projects secrets init --help])[:stdout].include?('Usage: archon projects secrets init')
     assert run_archon(%w[projects help secrets])[:stdout].include?('Usage: archon projects secrets <command>')
-    assert run_archon(%w[projects help])[:stdout].include?('secrets  Generate .env files')
+    assert run_archon(%w[projects help])[:stdout].match?(/^  secrets +Generate .env files/)
     equal 2, run_archon(%w[projects secrets bogus])[:status]
     result = run_archon(%w[projects secrets sync --dry-run])
     equal 2, result[:status]
