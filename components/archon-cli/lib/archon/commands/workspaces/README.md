@@ -8,9 +8,8 @@ Every direct directory under `~/projects/cloned` is a project. Under
 so is each directory directly under it. An owner project lets one workspace
 work across that owner's repositories. Discovery does not search deeper,
 require Git, follow directory symlinks, or list hidden directories, whose
-names start with `.`. Projects are sorted alphabetically,
-each owner followed by its projects. All backends share this discovery and
-project checklist.
+names start with `.`. Projects are sorted alphabetically, each owner followed
+by its projects. All backends share this discovery and project checklist.
 
 Terminal backend start requires an interactive terminal. Use `j`/`k` or Up/Down
 to move, Space to toggle projects, and Enter to accept. Escape or Ctrl+C cancels
