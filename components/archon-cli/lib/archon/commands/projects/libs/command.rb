@@ -8,7 +8,8 @@ module Archon
       help: {
         usage: ['archon projects libs <command>'],
         notes: <<~TEXT.chomp
-          Packages are the repositories in ~/projects/personal/mrzli-jslib.
+          Packages are the repositories in ~/projects/personal/mrzli-jslib,
+          except those whose names start with a dot.
           Use archon projects sync to clone and update them.
         TEXT
       },

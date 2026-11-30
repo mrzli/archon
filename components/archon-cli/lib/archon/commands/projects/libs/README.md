@@ -1,7 +1,9 @@
 # Libraries command
 
-Build the JavaScript packages in `~/projects/personal/mrzli-jslib`. Clone and
-update them with `archon projects sync`, like any other project.
+Build the JavaScript packages in `~/projects/personal/mrzli-jslib`. Each
+repository there is a package, except dot repositories such as `.workspace`.
+Clone and update the packages with `archon projects sync`, like any other
+project.
 
 ```sh
 archon projects libs <command>

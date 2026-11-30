@@ -13,7 +13,9 @@ module Archon
     end
 
     def local_repositories(root)
-      Projects.child_repositories(root).sort_by { |repository| repository.fetch(:name) }
+      # Repositories whose names start with a dot hold the owner's infrastructure, not packages.
+      Projects.child_repositories(root).reject { |repository| repository.fetch(:name).start_with?('.') }
+              .sort_by { |repository| repository.fetch(:name) }
     rescue Errno::ENOENT
       []
     end

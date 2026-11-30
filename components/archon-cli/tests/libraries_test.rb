@@ -2,7 +2,7 @@ require_relative 'test_helpers'
 
 Libraries = Archon::Libraries
 
-test('library graph discovers immediate repositories and all dependency fields') do
+test('library graph discovers immediate repositories except dot repositories and all dependency fields') do
   fixture do |fixture|
     manifest = { 'name' => '@mrzli-jslib/app' }
     Libraries::DEPENDENCY_FIELDS.each_with_index do |field, index|
@@ -10,12 +10,11 @@ test('library graph discovers immediate repositories and all dependency fields')
       manifest[field] = { "@mrzli-jslib/dep-#{index}" => "file:../dep-#{index}" }
     end
     library(fixture, 'app', manifest)
-    library(fixture, '.hidden', { name: '@mrzli-jslib/hidden' })
+    library(fixture, '.workspace', '{ not a package')
     library(fixture, 'ignored', { name: '@mrzli-jslib/ignored' }, git: false)
     library(fixture, 'ignored/nested', { name: '@mrzli-jslib/nested' })
     result = run_archon(%w[projects libs graph])
     equal 0, result[:status]
-    assert result[:stdout].include?("@mrzli-jslib/hidden\n")
     4.times { |index| assert result[:stdout].include?("  -> @mrzli-jslib/dep-#{index}\n") }
     assert !result[:stdout].match?(/ignored|nested/)
   end
