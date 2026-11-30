@@ -44,7 +44,7 @@ The command stays out of the program's help.
 
 ## Git aliases
 
-For every alias in the managed bashrc whose text is `git` followed by plain
+For every alias defined when the managed bashrc loads whose text is `git` followed by plain
 words, such as `gco` (`git checkout`) or `gstp` (`git stash pop`), Tab runs
 git's completion on the expanded line. Aliases with shell syntax, such as
 `gpsup` or `gfagl`, and functions are not completed.
