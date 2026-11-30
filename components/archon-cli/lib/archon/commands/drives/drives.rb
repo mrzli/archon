@@ -1,4 +1,5 @@
 require 'json'
+require_relative '../../shared/command_line'
 require_relative '../../shared/process'
 require_relative '../workspaces/project_picker'
 
@@ -6,35 +7,36 @@ module Archon
   module Drives
     extend self
 
-    HELP = <<~TEXT.chomp.freeze
-      Usage: archon drives eject
-             archon drives list
+    USAGE_ERROR = "Expected eject or list.\n\n%<help>s".freeze
 
-      Commands:
-        eject  Choose a drive, unmount its filesystems, and power it off
-        list   Show removable drives, their partitions, and mount points
-
-      Requires lsblk. Eject also requires udisksctl and an interactive terminal.
-    TEXT
+    COMMAND = {
+      name: 'drives', aliases: ['d'], summary: 'List or eject removable drives',
+      help: {
+        usage: ['archon drives eject', 'archon drives list'],
+        notes: 'Requires lsblk. Eject also requires udisksctl and an interactive terminal.'
+      },
+      errors: { missing: USAGE_ERROR, unknown: USAGE_ERROR, arguments: USAGE_ERROR },
+      entry: ->(arguments, _) { Drives.run_drives(arguments) },
+      commands: [
+        { name: 'eject', summary: 'Choose a drive, unmount its filesystems, and power it off', help_words: CommandLine::HELP_FLAGS,
+          run: ->(_, context) { Drives.manage_drives('eject', **context) } },
+        { name: 'help', hidden: true, kind: :help, target: true },
+        { name: 'list', summary: 'Show removable drives, their partitions, and mount points', help_words: CommandLine::HELP_FLAGS,
+          run: ->(_, context) { Drives.manage_drives('list', **context) } }
+      ]
+    }.freeze
 
     def run_drives(arguments, run: Shared.method(:run_process), picker: method(:pick_drive))
-      help = [%w[help], %w[-h], %w[--help]]
-      %w[eject list].each { |command| help.push(['help', command], [command, '-h'], [command, '--help']) }
-      if help.include?(arguments)
-        puts HELP
-        return 0
-      end
-      unless [%w[eject], %w[list]].include?(arguments)
-        warn "Expected eject or list.\n\n#{HELP}"
-        return 2
-      end
+      CommandLine.run(COMMAND, arguments, { run: run, picker: picker })
+    end
 
+    def manage_drives(action, run:, picker:)
       drives = removable_drives(run)
       if drives.empty?
         puts 'No removable drives.'
         return 0
       end
-      if arguments == ['list']
+      if action == 'list'
         drives.each_with_index do |drive, index|
           puts if index > 0
           puts "#{drive_name(drive)}  #{drive['size']}  #{drive['path']}"
