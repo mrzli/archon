@@ -19,8 +19,11 @@ completion.
   - The function keeps a word such as `--kind=co` whole and adds no space after
     a choice ending in `=`.
   - The hidden command does not appear in help.
-- For `dev`, the function runs only when the command word ends in `bin/dev` and
-  names an executable file. Otherwise it falls back to file name completion.
+- For `dev`, the function runs only when the command word ends in `bin/dev`,
+  names an executable file, and that file's first 1024 bytes contain
+  `archon-completion: __complete`, usually as a comment near the top (the
+  argcomplete marker idiom). Otherwise it falls back to file name completion
+  and never runs the file.
 - `arc` and `archon` implement `__complete` themselves, answering from their own
   commands. Each repository's `bin/dev` implements it in its own repository.
 - `arc` describes each command's subcommands, short forms, options, and values
