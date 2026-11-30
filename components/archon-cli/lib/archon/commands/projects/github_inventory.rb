@@ -5,6 +5,8 @@ module Archon
     extend self
     ORGANIZATION_BLACKLIST = %w[mrzli-courses mrzli-gh-actions mrzli-other mrzli-vscode-extensions].freeze
     REPOSITORY_BLACKLIST = [].freeze
+    # Tools and GitHub give these names a meaning inside an owner folder, so no repository may use them.
+    RESERVED_REPOSITORY_NAMES = %w[.agents .claude .codex .git .github .vscode].freeze
     ORGANIZATION_PATTERN = /\A[A-Za-z0-9][A-Za-z0-9-]*\z/
     REPOSITORY_PATTERN = %r{\A[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+\z}
     REPOSITORY_QUERY = <<~JQ.chomp.freeze
@@ -25,6 +27,10 @@ module Archon
 
     def repository_key(repository)
       repository_name(repository).downcase
+    end
+
+    def reserved_repository?(repository)
+      RESERVED_REPOSITORY_NAMES.any? { |name| name.casecmp?(repository.fetch(:name)) }
     end
 
     def blacklisted?(repository, organizations = ORGANIZATION_BLACKLIST, repositories = REPOSITORY_BLACKLIST)

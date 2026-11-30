@@ -25,7 +25,7 @@ module Archon
       sync_failure(repository, error.message, get_name)
     end
 
-    def sync_repositories(remote:, local:, key:, get_name:, clone:, update: method(:update_repository))
+    def sync_repositories(remote:, local:, key:, get_name:, clone:, reserved:, update: method(:update_repository))
       failed = false
       begin
         remote_repositories = remote.call
@@ -38,7 +38,7 @@ module Archon
       names = local_repositories.map(&key).to_set
       operations = local_repositories.map { |repository| [repository, -> { update.call(repository, get_name) }] }
       operations.concat(remote_repositories.reject { |repository| names.include?(key.call(repository)) }
-        .map { |repository| [repository, -> { clone.call(repository) }] })
+        .map { |repository| [repository, -> { reserved.call(repository) ? reserved_result(repository, get_name) : clone.call(repository) }] })
       operations.sort_by! { |repository, _| key.call(repository) }
       if operations.empty?
         puts 'No local or remote Git repositories found.'
@@ -57,6 +57,10 @@ module Archon
         failed = true unless result[:succeeded]
       end
       failed ? 1 : 0
+    end
+
+    def reserved_result(repository, get_name)
+      { name: get_name.call(repository), succeeded: true, message: 'skipped: reserved repository name' }
     end
 
     def clone_result(repository, result, get_name, program:, fallback:)

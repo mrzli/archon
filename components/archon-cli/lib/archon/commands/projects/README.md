@@ -9,6 +9,19 @@ archon projects <command>
 
 Other files and directories under `~/projects/personal` are ignored.
 
+## Dot repositories
+
+A repository whose name starts with `.`, such as `mrzli-jslib/.workspace`,
+holds its owner's shared infrastructure rather than a project. `delete`,
+`prune`, `remote`, `secrets`, `status`, and `sync` treat it like any other
+repository. `libs` and the `archon workspaces` project picker leave it out.
+
+No repository may use these reserved names, because tools or GitHub give them
+a meaning inside an owner folder: `.agents`, `.claude`, `.codex`, `.git`,
+`.github`, and `.vscode`. Names are matched case-insensitively. `sync` never
+clones a GitHub repository with a reserved name and reports it as skipped.
+`remote` marks it as not synced. Local folders with these names are ignored.
+
 ## Commands
 
 - `delete`: permanently delete every managed local repository after listing

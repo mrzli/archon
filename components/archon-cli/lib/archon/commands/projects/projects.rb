@@ -30,7 +30,8 @@ module Archon
     def sync_all(root)
       FileUtils.mkdir_p(root)
       sync_repositories(remote: method(:remote_repositories), local: -> { local_repositories(root) }, key: method(:repository_key),
-        get_name: method(:repository_name), clone: ->(repository) { clone_repository(repository, root) })
+        get_name: method(:repository_name), clone: ->(repository) { clone_repository(repository, root) },
+        reserved: method(:reserved_repository?))
     end
 
     # Delete removes every local repository; prune removes those that no longer exist remotely.
@@ -51,8 +52,9 @@ module Archon
       rescue Errno::ENOENT
         return []
       end
-      owners.select { |owner| owner != '.git' && File.lstat(File.join(root, owner)).directory? }.flat_map do |owner|
-        child_repositories(File.join(root, owner)).map do |repository|
+      # GitHub owner names cannot start with a dot, so hidden directories are never owner folders.
+      owners.select { |owner| !owner.start_with?('.') && File.lstat(File.join(root, owner)).directory? }.flat_map do |owner|
+        child_repositories(File.join(root, owner)).reject { |repository| reserved_repository?(repository) }.map do |repository|
           repository.merge(owner: owner, name_with_owner: "#{owner}/#{repository[:name]}")
         end
       end.sort_by { |repository| repository_key(repository) }
@@ -74,6 +76,7 @@ module Archon
         labels = []
         labels << repository[:visibility] unless repository[:visibility] == 'public'
         labels << 'archived' if repository[:archived]
+        labels << 'reserved name, not synced' if reserved_repository?(repository)
         name = repository_name(repository)
         puts(labels.empty? ? name : "#{name.ljust(width)} (#{labels.join(', ')})")
       end

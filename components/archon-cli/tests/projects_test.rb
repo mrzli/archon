@@ -18,6 +18,8 @@ test('project inventory keys and exclusions are case insensitive') do
   assert Projects.blacklisted?(repository, ['OWNER'], [])
   assert Projects.blacklisted?(repository, [], ['OWNER/REPO'])
   assert !Projects.blacklisted?(repository, [], [])
+  %w[.agents .claude .codex .git .GitHub .vscode].each { |name| assert Projects.reserved_repository?({ name: name }) }
+  %w[.workspace github .github-old].each { |name| assert !Projects.reserved_repository?({ name: name }) }
   equal ['Owner/Repo'], Projects.blacklist_lookup_names(['Owner/Repo', 'OWNER/REPO', 'invalid'])
 end
 
@@ -43,10 +45,12 @@ test('projects list paginated filtered and deduplicated remotes') do
   fixture do |fixture|
     fake_github(fixture)
     ENV['TEST_USER_REPOS'] = "1\ttest-user/Zeta\tssh-zeta\tfalse\tpublic\n2\tAlphaOrg/Shared\tssh-shared\tfalse\tpublic"
-    ENV['TEST_ORG_REPOS'] = "2\talphaorg/shared\tssh-shared\ttrue\tprivate\n3\tAlphaOrg/Alpha\tssh-alpha\tfalse\tpublic"
+    ENV['TEST_ORG_REPOS'] = "2\talphaorg/shared\tssh-shared\ttrue\tprivate\n3\tAlphaOrg/Alpha\tssh-alpha\tfalse\tpublic\n" \
+                            "4\tAlphaOrg/.github\tssh-github\tfalse\tpublic"
     result = run_archon(%w[projects remote])
     equal 0, result[:status]
-    equal "AlphaOrg/Alpha\nalphaorg/shared (private, archived)\ntest-user/Zeta\n", result[:stdout]
+    equal "AlphaOrg/.github (reserved name, not synced)\nAlphaOrg/Alpha\nalphaorg/shared  (private, archived)\ntest-user/Zeta\n",
+          result[:stdout]
     calls = File.read(File.join(fixture[:home], 'gh-calls'))
     ['user/memberships/orgs?', 'user/repos?', 'orgs/AlphaOrg/repos?'].each do |endpoint|
       assert calls.include?("--paginate #{endpoint}")
@@ -62,15 +66,30 @@ end
 test('project discovery preserves depth, sorting, symlink exclusion, and dry run safety') do
   fixture do |fixture|
     root = File.join(fixture[:home], 'projects/personal')
-    %w[Beta/repository alpha/second alpha/first alpha/not-a-repository/nested direct/.git/repository].each do |name|
+    %w[Beta/repository alpha/second alpha/first alpha/not-a-repository/nested direct/.git/repository alpha/.workspace
+       alpha/.github alpha/.CLAUDE .claude/worktrees].each do |name|
       FileUtils.mkdir_p(File.join(root, name, '.git'))
     end
     File.symlink(File.join(root, 'alpha'), File.join(root, 'symlink-owner'))
     File.symlink(File.join(root, 'alpha/first'), File.join(root, 'alpha/symlink-repo'))
     result = run_archon(%w[projects delete --dry-run])
     equal 0, result[:status]
-    equal %w[alpha/first alpha/second Beta/repository].map { |name| File.join(root, name) }, result[:stdout].lines.drop(1).map(&:strip)
+    equal %w[alpha/.workspace alpha/first alpha/second Beta/repository].map { |name| File.join(root, name) }, result[:stdout].lines.drop(1).map(&:strip)
     assert File.directory?(File.join(root, 'alpha/first/.git'))
+  end
+end
+
+test('projects sync skips reserved repository names and leaves local reserved folders alone') do
+  fixture do |fixture|
+    fake_github(fixture)
+    ENV['TEST_ORG_REPOS'] = "1\tAlphaOrg/.github\tunused\tfalse\tpublic"
+    local = File.join(fixture[:home], 'projects/personal/AlphaOrg/.claude')
+    FileUtils.mkdir_p(File.join(local, '.git'))
+    result = run_archon(%w[projects sync])
+    equal 0, result[:status]
+    equal "Synchronizing 1 repositories...\n[1/1] AlphaOrg/.github  skipped: reserved repository name\n", result[:stdout]
+    assert !File.exist?(File.join(fixture[:home], 'projects/personal/AlphaOrg/.github'))
+    assert File.directory?(File.join(local, '.git'))
   end
 end
 

@@ -86,7 +86,7 @@ test('sync plans sort clone and update operations and continue after failures') 
   operations = []
   status, output, = capture do
     Projects.sync_repositories(remote: -> { [{ name: 'alpha' }, { name: 'beta' }, { name: 'gamma' }] },
-      local: -> { [{ name: 'beta' }] }, key: get_name, get_name: get_name,
+      local: -> { [{ name: 'beta' }] }, key: get_name, get_name: get_name, reserved: ->(_) { false },
       update: ->(repo, _) { operations << "update #{repo[:name]}"; raise 'injected update failure' },
       clone: ->(repo) { operations << "clone #{repo[:name]}"; { succeeded: true, message: 'cloned' } })
   end
@@ -96,12 +96,26 @@ test('sync plans sort clone and update operations and continue after failures') 
   assert output.include?('[3/3]')
 end
 
+test('sync reports reserved remote repositories as skipped without cloning them') do
+  get_name = ->(repo) { repo[:name] }
+  operations = []
+  status, output, = capture do
+    Projects.sync_repositories(remote: -> { [{ name: '.github' }, { name: '.workspace' }] },
+      local: -> { [] }, key: get_name, get_name: get_name, reserved: ->(repo) { repo[:name] == '.github' },
+      update: ->(_, _) { raise 'must not update' },
+      clone: ->(repo) { operations << "clone #{repo[:name]}"; { succeeded: true, message: 'cloned' } })
+  end
+  equal 0, status
+  equal ['clone .workspace'], operations
+  assert output.include?('.github     skipped: reserved repository name'), output
+end
+
 test('sync still updates local repositories when the remote listing fails') do
   get_name = ->(repo) { repo[:name] }
   operations = []
   status, output, error = capture do
     Projects.sync_repositories(remote: -> { raise 'GitHub unavailable' }, local: -> { [{ name: 'beta' }] },
-      key: get_name, get_name: get_name,
+      key: get_name, get_name: get_name, reserved: ->(_) { false },
       update: ->(repo, _) { operations << "update #{repo[:name]}"; { succeeded: true, message: 'up to date' } },
       clone: ->(_) { raise 'must not clone without a remote listing' })
   end
