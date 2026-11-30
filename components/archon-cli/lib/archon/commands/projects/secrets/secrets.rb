@@ -1,4 +1,4 @@
-require_relative 'help'
+require_relative 'command'
 require_relative '../git'
 
 module Archon
@@ -9,45 +9,6 @@ module Archon
     # Matches .env.template and variants such as .env.local.template; each renders to its name without .template.
     TEMPLATE = /\A\.env(\.[^.]+)*\.template\z/
     PLACEHOLDER = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/
-
-    def run_secrets(arguments, home: Dir.home, data_home: ENV['XDG_DATA_HOME'])
-      command, *options = arguments
-      return secrets_help(options) if %w[help --help -h].include?(command)
-      unless %w[init sync].include?(command)
-        warn(command ? "Unknown secrets command: #{command}" : 'Missing secrets command.')
-        warn HELP.fetch('global')
-        return 2
-      end
-      if options.length == 1 && %w[-h --help].include?(options.first)
-        puts HELP.fetch(command)
-        return 0
-      end
-      unless options.empty?
-        warn "Unexpected #{command} option: #{options.first}"
-        warn HELP.fetch(command)
-        return 2
-      end
-      store = store_path(home, data_home)
-      command == 'init' ? init_store(store) : sync_templates(store, File.expand_path('projects/personal', home))
-    rescue StandardError => error
-      warn "Unexpected error: #{error.message}"
-      1
-    end
-
-    def secrets_help(options)
-      if options.empty?
-        puts HELP.fetch('global')
-      elsif options.length == 1 && %w[init sync].include?(options.first)
-        puts HELP.fetch(options.first)
-      elsif options.length == 1 && %w[help -h --help].include?(options.first)
-        puts HELP.fetch('help')
-      else
-        warn(options.length > 1 ? "Unexpected help argument: #{options[1]}" : "Unknown secrets command: #{options.first}")
-        warn HELP.fetch('help')
-        return 2
-      end
-      0
-    end
 
     def store_path(home, data_home)
       base = data_home.to_s.empty? ? File.join(home, '.local/share') : data_home
