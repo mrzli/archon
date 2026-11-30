@@ -28,7 +28,10 @@ Design: [shell-completion.md](../design/shell-completion.md). User branch:
   still a design detail.
 - Footprint: `components/archon-cli/`.
 - Depends on: 1 (agreed order; shares the contract doc).
-- Status: in progress, started 03:44.
+- Status: integrated on `shell-completion`.
+- Times: started 03:44, integrated 04:16; implementer 29 min 58 s.
+- Measurements: Opus implementer, no restarts; review 0 blocking, 0 major,
+  2 minor, 3 nits; one fix round; 2 nits left open; first checks passed.
 
 ## 3. Managed AGENTS.md for the mrzli-jslib owner folder, and its skills plan
 

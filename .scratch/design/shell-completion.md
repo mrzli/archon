@@ -1,6 +1,6 @@
 # Shell Tab completion
 
-Status: agreed, not yet implemented.
+Status: agreed and built on the `shell-completion` branch, not yet merged.
 
 Source: the user's request, and the trading-app handoff for `bin/dev`
 completion.
