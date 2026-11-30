@@ -1,0 +1,50 @@
+# Shell completion
+
+The managed bashrc (`data/home/.config/archon/bashrc`) completes the programs
+`dev`, `arc`, and `archon` on Tab. It knows none of their commands. It asks the
+program, so each program owns its completions.
+
+## Which program is asked
+
+- `arc` and `archon`: the command as typed.
+- `dev`: only when the command word is `bin/dev` or ends in `/bin/dev` and
+  names an executable file, such as `./bin/dev`. Any other `dev` gets file name
+  completion.
+
+## The `__complete` command
+
+The program implements a hidden command:
+
+```
+<program> __complete <word>...
+```
+
+The words are the words after the program, up to and including the word under
+the cursor. The last word is empty when the cursor follows a space:
+`./bin/dev run |` runs `__complete run ""`. A word such as `--kind=co` is passed
+whole, not split at `=`.
+
+The first line of output is one of:
+
+- `words`: each following line is one whole choice. Every choice starts with
+  the word under the cursor, so `--kind=co` gets `--kind=code`, not `code`.
+- `files`: bash completes file names.
+
+A nonzero exit, or no output, completes nothing. The function discards
+standard error. A program that does not implement `__complete` therefore
+completes nothing.
+
+The function hands bash only the part of each choice after the last `=` or
+`:` of the word, because bash replaces only that part of the word.
+
+After a single choice that ends in `=`, bash adds no space, so the user can
+type the value. Any other choice is followed by a space.
+
+The command stays out of the program's help.
+
+## Git aliases
+
+For every alias in the managed bashrc whose text is `git` followed by plain
+words, such as `gco` (`git checkout`) or `gstp` (`git stash pop`), Tab runs
+git's completion on the expanded line. Aliases with shell syntax, such as
+`gpsup` or `gfagl`, and functions are not completed.

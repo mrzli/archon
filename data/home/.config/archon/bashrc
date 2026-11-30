@@ -153,3 +153,84 @@ shortcuts() {
     { desc = "" }
   ' "${BASH_SOURCE[0]}"
 }
+
+# Tab completion
+#
+# Both functions below rely on bash-completion 2.12 or later, which Omarchy
+# loads before this file. Without it, nothing is registered.
+
+# Completes `dev`, `arc`, and `archon` by asking the program itself, through its
+# hidden `__complete` command. The contract is in docs/shell-completion.md.
+# bash looks up a command typed as a path by the full path and then by the part
+# after the last slash, so `dev` also covers `./bin/dev` and `bin/dev`.
+_archon_complete_program() {
+  # shellcheck disable=SC2034 # _comp_compgen_filedir reads cur.
+  local cur words cword
+  # Keeps a word such as `--kind=co` whole, although COMP_WORDBREAKS splits it.
+  _comp_get_words -n =: cur words cword || return
+
+  # bash replaces only the part of the word after the last `=` or `:`.
+  local replaced=${cur##*[=:]}
+  local kept=${cur%"$replaced"}
+
+  local command_word=${words[0]}
+  if [[ ${command_word##*/} == dev ]]; then
+    if [[ $command_word != bin/dev && $command_word != */bin/dev ||
+      ! -f $command_word || ! -x $command_word ]]; then
+      cur=$replaced
+      _comp_compgen_filedir
+      return
+    fi
+  fi
+
+  local output
+  output=$("$command_word" __complete "${words[@]:1:cword}" 2>/dev/null) || return 0
+
+  case ${output%%$'\n'*} in
+    words)
+      [[ $output == *$'\n'* ]] || return 0
+      mapfile -t COMPREPLY <<<"${output#*$'\n'}"
+      if ((${#COMPREPLY[@]} == 1)) && [[ ${COMPREPLY[0]} == *= ]]; then
+        compopt -o nospace 2>/dev/null
+      fi
+      COMPREPLY=("${COMPREPLY[@]#"$kept"}")
+      ;;
+    files)
+      cur=$replaced
+      _comp_compgen_filedir
+      ;;
+  esac
+  return 0
+}
+
+# Completes a git alias by replacing it with its text and handing the line to
+# git's own completion. `_comp_command_offset` is bash-completion's public
+# helper for this (since 2.12).
+_archon_complete_git_alias() {
+  local alias_name=${COMP_WORDS[0]}
+  local -a expansion
+  read -ra expansion <<<"${BASH_ALIASES[$alias_name]-}"
+  ((${#expansion[@]} > 0)) || return 0
+
+  local leading=${COMP_LINE%%[![:space:]]*}
+  local stripped=${COMP_LINE#"$leading"}
+  local new_line="${expansion[*]}${stripped#"$alias_name"}"
+  local -a new_words=("${expansion[@]}" "${COMP_WORDS[@]:1}")
+  local new_cword=$((COMP_CWORD + ${#expansion[@]} - 1))
+  local new_point=$((COMP_POINT + ${#new_line} - ${#COMP_LINE}))
+
+  local -a COMP_WORDS=("${new_words[@]}")
+  local COMP_CWORD=$new_cword COMP_POINT=$new_point COMP_LINE=$new_line
+  _comp_command_offset 0
+}
+
+if declare -F _comp_command_offset >/dev/null; then
+  complete -F _archon_complete_program dev arc archon
+
+  for _archon_alias in "${!BASH_ALIASES[@]}"; do
+    if [[ ${BASH_ALIASES[$_archon_alias]} =~ ^git(\ [[:alnum:]_./=,:@+-]+)*$ ]]; then
+      complete -F _archon_complete_git_alias "$_archon_alias"
+    fi
+  done
+  unset _archon_alias
+fi
