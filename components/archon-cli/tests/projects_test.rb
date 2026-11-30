@@ -139,3 +139,12 @@ test('projects refresh-list requires a local list repository and runs nothing wi
     assert !File.exist?(File.join(fixture[:home], 'npm-called'))
   end
 end
+
+test('projects refresh-list reports a missing npm') do
+  fixture do |fixture|
+    FileUtils.mkdir_p(File.join(fixture[:home], 'projects/personal/mrzli/repos/.git'))
+    result = run_archon(%w[projects refresh-list], 'PATH' => fixture[:bin])
+    equal 1, result[:status]
+    equal "Could not refresh mrzli/repos: npm was not found\n", result[:stderr]
+  end
+end

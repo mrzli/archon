@@ -32,9 +32,9 @@ clones a GitHub repository with a reserved name and reports it as skipped.
   inventory revalidation and the same confirmation safeguards. Use `--dry-run`
   to inspect them.
 - `refresh-list`: regenerate the repository list in `mrzli/repos`, then commit
-  and push it, by running that repository's `npm run refresh`. The repository
-  must already be cloned locally. Exits with `1` when it is missing or the
-  refresh fails.
+  and push it, by running that repository's `npm run refresh`. Requires npm,
+  the repository cloned locally, and Git access to push to it. Exits with `1`
+  when the repository is missing or the refresh fails.
 - `remote`: list repositories owned by the authenticated GitHub user and owned
   organizations after configured exclusions.
 - `secrets`: generate `.env` files from `.env*.template` files and a central

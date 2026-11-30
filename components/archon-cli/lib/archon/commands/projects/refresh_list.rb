@@ -13,15 +13,7 @@ module Archon
         return 1
       end
       result = Shared.run_process('npm', %w[run refresh], cwd: path, stdio: :inherit)
-      error = if result[:error].is_a?(Errno::ENOENT)
-                'npm was not found'
-              elsif result[:error]
-                "could not start npm: #{result[:error].message}"
-              elsif result[:signal]
-                "npm was terminated by signal #{result[:signal]}"
-              elsif result[:status] != 0
-                "npm exited with status #{result[:status] || 'unknown'}"
-              end
+      error = Shared.process_failure(result, 'npm')
       return 0 unless error
       warn "Could not refresh #{LIST_REPOSITORY}: #{error}"
       1

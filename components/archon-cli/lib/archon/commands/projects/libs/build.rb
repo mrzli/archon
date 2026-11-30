@@ -123,13 +123,7 @@ module Archon
 
     def run_bun(package, arguments, action)
       result = Shared.run_process('bun', arguments, cwd: package[:path], stdio: :inherit)
-      error = if result[:error]
-                result[:error].message
-              elsif result[:signal]
-                "Bun was terminated by signal #{result[:signal]}"
-              elsif result[:status] != 0
-                "Bun exited with status #{result[:status] || 'unknown'}"
-              end
+      error = Shared.process_failure(result, 'Bun')
       warn "#{package[:name]}: could not #{action}: #{error}" if error
       error.nil?
     end

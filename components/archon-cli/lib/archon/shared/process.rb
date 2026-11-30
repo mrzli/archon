@@ -25,6 +25,19 @@ module Archon
       { stdout: '', stderr: '', status: nil, error: error }
     end
 
+    # Describes why a run_process result failed, or returns nil when it succeeded.
+    def process_failure(result, program)
+      if result[:error].is_a?(Errno::ENOENT)
+        "#{program} was not found"
+      elsif result[:error]
+        "could not start #{program}: #{result[:error].message}"
+      elsif result[:signal]
+        "#{program} was terminated by signal #{result[:signal]}"
+      elsif result[:status] != 0
+        "#{program} exited with status #{result[:status] || 'unknown'}"
+      end
+    end
+
     def single_line(value)
       value.to_s.gsub(/\s+/, ' ').strip
     end
