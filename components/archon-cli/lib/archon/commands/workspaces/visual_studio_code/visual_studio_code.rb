@@ -7,49 +7,51 @@ module Archon
   module VisualStudioCode
     extend self
 
-    HELP = <<~TEXT.chomp.freeze
-      Usage: archon workspaces visual-studio-code <start|stop>
-             archon w vsc <start|stop>
+    USAGE_ERROR = "Expected start or stop.\n\n%<help>s".freeze
 
-      start  Open a Hyprland tabbed group of projects. With no group open, choose a
-             workspace on the focused monitor and projects. With a group open, choose
-             which projects have a window in it: newly checked projects join it, and
-             unchecked ones close after you confirm
-      stop   Close ALL VS Code windows in the current Hyprland session
-
-      Start requires an interactive terminal, and hyprctl and code on PATH.
-      A new group also requires Omarchy's per-monitor workspaces.
-      Only windows that start opened are shown or closed by start.
-      Projects are direct directories in ~/projects/cloned, ~/projects/personal, and ~/projects/personal/<owner>.
-      Workspace and project selections are remembered for the next start.
-      j/k or Up/Down: navigate. Space: toggle. Enter: accept. Esc or Ctrl+C: cancel.
-      Workspace digits 1-9 and 0 (workspace 10) select that workspace of the focused monitor; Enter accepts it.
-    TEXT
+    COMMAND = {
+      name: 'visual-studio-code', aliases: ['vsc'], summary: 'Open, update, or stop grouped VS Code projects',
+      help: {
+        usage: ['archon workspaces visual-studio-code <start|stop>', 'archon w vsc <start|stop>'],
+        notes: <<~TEXT.chomp
+          Start requires an interactive terminal, and hyprctl and code on PATH.
+          A new group also requires Omarchy's per-monitor workspaces.
+          Only windows that start opened are shown or closed by start.
+          Projects are direct directories in ~/projects/cloned, ~/projects/personal, and ~/projects/personal/<owner>.
+          Workspace and project selections are remembered for the next start.
+          j/k or Up/Down: navigate. Space: toggle. Enter: accept. Esc or Ctrl+C: cancel.
+          Workspace digits 1-9 and 0 (workspace 10) select that workspace of the focused monitor; Enter accepts it.
+        TEXT
+      },
+      errors: { missing: USAGE_ERROR, unknown: USAGE_ERROR, arguments: USAGE_ERROR },
+      entry: ->(arguments, context) { VisualStudioCode.run_visual_studio_code(arguments, home: context[:home]) },
+      commands: [
+        { name: 'help', hidden: true, kind: :help, target: true },
+        { name: 'start', help_words: CommandLine::HELP_FLAGS,
+          summary: <<~TEXT.chomp,
+            Open a Hyprland tabbed group of projects. With no group open, choose a
+            workspace on the focused monitor and projects. With a group open, choose
+            which projects have a window in it: newly checked projects join it, and
+            unchecked ones close after you confirm
+          TEXT
+          run: lambda do |_, context|
+            VisualStudioCode.start_windows(context[:state_path], timeout: TIMEOUT,
+              **context.slice(:home, :run, :picker, :confirm, :launch))
+          end },
+        { name: 'stop', summary: 'Close ALL VS Code windows in the current Hyprland session', help_words: CommandLine::HELP_FLAGS,
+          run: ->(_, context) { VisualStudioCode.stop_all_windows(context[:state_path], run: context[:run]) } }
+      ]
+    }.freeze
 
     # How long to wait for a new window to appear and for closed windows to go.
     TIMEOUT = 30
 
-    ACTIONS = %w[start stop].freeze
-
     def run_visual_studio_code(arguments, home: Dir.home, state_home: ENV['XDG_STATE_HOME'],
                                run: Shared.method(:run_process), picker: WorkspaceProjects.method(:pick_projects),
                                confirm: Workspaces.method(:confirm_closing), launch: method(:launch_projects))
-      help = [%w[help], %w[-h], %w[--help]] +
-             ACTIONS.flat_map { |action| [['help', action], [action, '-h'], [action, '--help']] }
-      if help.include?(arguments)
-        puts HELP
-        return 0
-      end
-      unless arguments.length == 1 && ACTIONS.include?(arguments.first)
-        warn "Expected start or stop.\n\n#{HELP}"
-        return 2
-      end
       state_path = WorkspaceProjects.selection_path('visual-studio-code', home: home, state_home: state_home)
-      case arguments.first
-      when 'start'
-        start_windows(state_path, home: home, run: run, picker: picker, confirm: confirm, launch: launch, timeout: TIMEOUT)
-      else stop_all_windows(state_path, run: run)
-      end
+      CommandLine.run(COMMAND, arguments, { state_path: state_path, home: home, run: run, picker: picker,
+                                            confirm: confirm, launch: launch })
     rescue Interrupt
       puts 'Cancelled.'
       130

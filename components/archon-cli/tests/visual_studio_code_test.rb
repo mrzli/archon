@@ -222,7 +222,7 @@ test('VS Code CLI validates arguments and routes aliases and help without extern
     vsc_project(fixture[:home], 'personal/owner/a')
     result = run_archon(%w[w vsc])
     equal 2, result[:status]
-    assert result[:stderr].include?(VSC::HELP)
+    assert result[:stderr].include?(Archon::CommandLine.help_text(VSC::COMMAND))
     assert !File.exist?(File.join(fixture[:home], '.local/state/archon'))
     result = run_archon(%w[w vsc start])
     equal 1, result[:status]

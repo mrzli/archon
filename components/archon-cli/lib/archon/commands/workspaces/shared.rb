@@ -1,5 +1,5 @@
 require 'rbconfig'
-require_relative 'help'
+require_relative 'backend_command'
 require_relative 'layout'
 require_relative 'project_selection'
 require_relative '../../shared/process'
@@ -29,25 +29,12 @@ module Archon
       { status: result[:status] || 1, output: output }
     end
 
-    def parse_arguments(arguments, help:)
-      if arguments.length == 1 && %w[help -h --help].include?(arguments.first)
-        puts help
-        return { status: 0 }
-      end
-      action, *options = arguments
-      unless %w[kill restart start stop].include?(action)
-        warn(action ? "Unknown workspace action: #{action}" : 'Missing workspace action.')
-        warn "\n#{help}"
-        return { status: 2 }
-      end
-      valid = options.empty? || (%w[restart start].include?(action) && options.length == 2 &&
-                                 options.first == '--ai' && AI_COMMANDS.key?(options.last))
-      unless valid
-        warn "Invalid workspace options: #{options.join(' ')}"
-        warn "\n#{help}"
-        return { status: 2 }
-      end
-      { action: action, ai: options.empty? ? DEFAULT_AI : options.last }
+    # Returns the backend action and AI tool, or the status after printing help or a usage error.
+    def parse_arguments(arguments, command:)
+      result = CommandLine.resolve(command, arguments)
+      status = CommandLine.report(result)
+      return { status: status } if status
+      { action: result.fetch(:node).fetch(:name), ai: result.fetch(:options).fetch('--ai', DEFAULT_AI) }
     end
 
     # Reports an empty project checklist and says whether it is empty.

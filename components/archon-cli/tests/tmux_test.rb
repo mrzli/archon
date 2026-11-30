@@ -31,9 +31,9 @@ end
 
 
 test('AI options and removed group options are validated before any operation') do
-  equal({ action: 'start', ai: 'claude' }, Workspaces.parse_arguments(['start'], help: Tmux::HELP))
-  equal({ action: 'start', ai: 'codex' }, Workspaces.parse_arguments(%w[start --ai codex], help: Tmux::HELP))
-  equal({ action: 'restart', ai: 'codex' }, Workspaces.parse_arguments(%w[restart --ai codex], help: Tmux::HELP))
+  equal({ action: 'start', ai: 'claude' }, Workspaces.parse_arguments(['start'], command: Tmux::COMMAND))
+  equal({ action: 'start', ai: 'codex' }, Workspaces.parse_arguments(%w[start --ai codex], command: Tmux::COMMAND))
+  equal({ action: 'restart', ai: 'codex' }, Workspaces.parse_arguments(%w[restart --ai codex], command: Tmux::COMMAND))
   [%w[start --ai], %w[start --ai unknown], %w[start --ai claude --ai codex],
    %w[start -g current], %w[stop --ai codex], %w[stop -g projects]].each do |arguments|
     operation = ->(*_, **_) { raise 'must not perform operations' }

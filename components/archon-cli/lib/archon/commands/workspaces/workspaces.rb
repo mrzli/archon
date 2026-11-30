@@ -1,40 +1,44 @@
+require_relative '../../shared/command_line'
 require_relative 'herdr/workspaces'
 require_relative 'tmux/workspaces'
 require_relative 'visual_studio_code/visual_studio_code'
 
 module Archon
   module Workspaces
-    HELP = <<~TEXT.chomp.freeze
-      Usage: archon workspaces list
-             archon workspaces <backend> <kill|restart|start|stop> [options]
+    COMMAND = {
+      name: 'workspaces', aliases: ['w'], summary: 'Manage Herdr, tmux, or VS Code workspaces',
+      help: {
+        usage: ['archon workspaces list', 'archon workspaces <backend> <kill|restart|start|stop> [options]'],
+        notes: <<~TEXT.chomp
+          Choose a backend explicitly for kill, restart, start, or stop. There is no default.
+          Use archon workspaces list --help for listing options.
+          Use archon workspaces <backend> --help for backend options.
+        TEXT
+      },
+      errors: { missing: "Missing workspace backend.\n\n%<help>s", unknown: "Unknown workspace backend: %<word>s\n\n%<help>s" },
+      entry: ->(arguments, _) { Workspaces.run_workspaces(arguments) },
+      commands: [
+        WorkspacesHerdr::COMMAND,
+        { name: 'list', summary: 'List available projects without a backend',
+          help: {
+            usage: ['archon workspaces list [options]'],
+            description: <<~TEXT.chomp
+              Lists project directories under ~/projects/cloned, ~/projects/personal, and ~/projects/personal/<owner>.
+              No backend or running workspace session is required.
+            TEXT
+          },
+          errors: { arguments: "Invalid workspace list options: %<all>s\n\n%<help>s" },
+          help_words: CommandLine::HELP_WORDS, run: ->(_, context) { Workspaces.list_projects(context[:home]) } },
+        WorkspacesTmux::COMMAND,
+        VisualStudioCode::COMMAND
+      ]
+    }.freeze
 
-      Commands:
-        herdr (h)                Manage Herdr workspaces
-        list                     List available projects without a backend
-        tmux (t)                 Manage tmux workspace sessions
-        visual-studio-code (vsc)  Open, update, or stop grouped VS Code projects
+    def run_workspaces(arguments, home: Dir.home)
+      CommandLine.run(COMMAND, arguments, { home: home })
+    end
 
-      Choose a backend explicitly for kill, restart, start, or stop. There is no default.
-      Use archon workspaces list --help for listing options.
-      Use archon workspaces <backend> --help for backend options.
-    TEXT
-
-    LIST_HELP = <<~TEXT.chomp.freeze
-      Usage: archon workspaces list [options]
-
-      Lists project directories under ~/projects/cloned, ~/projects/personal, and ~/projects/personal/<owner>.
-      No backend or running workspace session is required.
-    TEXT
-
-    def run_workspace_list(arguments, home: Dir.home)
-      if arguments.length == 1 && %w[help -h --help].include?(arguments.first)
-        puts LIST_HELP
-        return 0
-      end
-      unless arguments.empty?
-        warn "Invalid workspace list options: #{arguments.join(' ')}\n\n#{LIST_HELP}"
-        return 2
-      end
+    def list_projects(home)
       projects = WorkspaceProjects.discover_projects(home)
       puts 'No projects found under ~/projects/cloned or ~/projects/personal.' if projects.empty?
       projects.each { |directory| puts directory.sub(/\A#{Regexp.escape(home)}\//, '~/') }
@@ -42,25 +46,6 @@ module Archon
     rescue SystemCallError => error
       warn "Could not list workspace projects: #{error.message}"
       1
-    end
-
-    def run_workspaces(arguments, home: Dir.home)
-      if arguments.length == 1 && %w[help -h --help].include?(arguments.first)
-        puts HELP
-        return 0
-      end
-      backend, *options = arguments
-      backend = { 'h' => 'herdr', 't' => 'tmux', 'vsc' => 'visual-studio-code' }.fetch(backend, backend)
-      case backend
-      when 'herdr' then return WorkspacesHerdr.run_workspaces_herdr(options, home: home)
-      when 'list' then return run_workspace_list(options, home: home)
-      when 'tmux' then return WorkspacesTmux.run_workspaces_tmux(options, home: home)
-      when 'visual-studio-code' then return VisualStudioCode.run_visual_studio_code(options, home: home)
-      when nil then warn 'Missing workspace backend.'
-      else warn "Unknown workspace backend: #{backend}"
-      end
-      warn "\n#{HELP}"
-      2
     end
   end
 end

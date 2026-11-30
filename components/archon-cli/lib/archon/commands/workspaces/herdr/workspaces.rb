@@ -2,13 +2,19 @@ require_relative 'herdr'
 
 module Archon
   module WorkspacesHerdr
-    HELP = (Workspaces::ACTION_HELP.gsub('<backend>', 'herdr') +
-      "\n\nUses the dedicated Herdr session 'archon'. Stop shuts down that entire session.\nKill stops ALL Herdr sessions and clears their saved layouts.").freeze
+    COMMAND = Workspaces.backend_command(
+      'herdr', aliases: ['h'], summary: 'Manage Herdr workspaces',
+      notes: <<~TEXT.chomp,
+        Uses the dedicated Herdr session 'archon'. Stop shuts down that entire session.
+        Kill stops ALL Herdr sessions and clears their saved layouts.
+      TEXT
+      entry: ->(arguments, context) { WorkspacesHerdr.run_workspaces_herdr(arguments, home: context[:home]) }
+    )
 
     def run_workspaces_herdr(arguments, home: Dir.home, state_home: ENV['XDG_STATE_HOME'], environment: ENV, tty: $stdin.tty?,
                              capture: Workspaces.method(:capture_command), run: Workspaces.method(:run_command),
                              start_server: method(:start_server), picker: WorkspaceProjects.method(:pick_projects), confirm: Workspaces.method(:confirm_closing), stop_detached: method(:run_detached_stop))
-      parsed = Workspaces.parse_arguments(arguments, help: HELP)
+      parsed = Workspaces.parse_arguments(arguments, command: COMMAND)
       return parsed[:status] if parsed.key?(:status)
       action = parsed[:action]
       inside_herdr = environment['HERDR_ENV'] == '1'

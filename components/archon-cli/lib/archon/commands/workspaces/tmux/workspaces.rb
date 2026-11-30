@@ -2,13 +2,19 @@ require_relative 'tmux'
 
 module Archon
   module WorkspacesTmux
-    HELP = (Workspaces::ACTION_HELP.gsub('<backend>', 'tmux') +
-      "\n\nStop closes all Archon-managed sessions on the current tmux server; unrelated sessions are preserved.\nKill stops the ENTIRE current tmux server, including unrelated sessions.").freeze
+    COMMAND = Workspaces.backend_command(
+      'tmux', aliases: ['t'], summary: 'Manage tmux workspace sessions',
+      notes: <<~TEXT.chomp,
+        Stop closes all Archon-managed sessions on the current tmux server; unrelated sessions are preserved.
+        Kill stops the ENTIRE current tmux server, including unrelated sessions.
+      TEXT
+      entry: ->(arguments, context) { WorkspacesTmux.run_workspaces_tmux(arguments, home: context[:home]) }
+    )
 
     def run_workspaces_tmux(arguments, home: Dir.home, state_home: ENV['XDG_STATE_HOME'], environment: ENV, tty: $stdin.tty?,
                             capture: Workspaces.method(:capture_command), run: Workspaces.method(:run_command),
                             picker: WorkspaceProjects.method(:pick_projects), confirm: Workspaces.method(:confirm_closing), stop_detached: method(:run_detached_stop))
-      parsed = Workspaces.parse_arguments(arguments, help: HELP)
+      parsed = Workspaces.parse_arguments(arguments, command: COMMAND)
       return parsed[:status] if parsed.key?(:status)
       action = parsed[:action]
       inside_tmux = !environment['TMUX'].to_s.empty?
