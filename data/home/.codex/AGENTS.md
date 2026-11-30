@@ -1,6 +1,6 @@
 Before starting a task, check the available skills and use the one that fits it best instead of working ad hoc. When more than one may fit, read all their descriptions and compare them, including what each says about the others, such as which skill to use instead in a given situation. Treat a skill that a handoff, a plan, or another skill suggests, or one used earlier in the session, as one candidate in that comparison. Do this for each new request in a session, including small follow-ups and items agreed one at a time after earlier work finished, and for work you delegate to other agents.
 
-When you choose a skill for a request, write one line in your response before you first load it that names the candidate skills and why the chosen one fits better, such as "queue-work over implement: agreed items in an ongoing discussion". When only one skill could fit, say so in a few words. Later uses of the same skill for the same request need no new line.
+Each time you choose a skill for a request, write one line in your response before you use it for that request, naming the candidate skills and why the chosen one fits better, such as "queue-work over implement: agreed items in an ongoing discussion". When only one skill could fit, say so in a few words. Write the line once per request, also when you reuse a skill from earlier in the session, and not again for later uses of that skill within the same request.
 
 ## Writing
 
