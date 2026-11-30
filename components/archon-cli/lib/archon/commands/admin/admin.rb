@@ -8,13 +8,33 @@ module Archon
     extend self
 
     USAGE_ERROR = "Expected a battery, github ssh, or voice command.\n\n%<help>s".freeze
-    HELP_FLAGS = CommandLine::HELP_FLAGS
+
+    CONSERVATION = [
+      { name: 'off', summary: 'Allow a full battery charge (sudo)', help_words: CommandLine::HELP_FLAGS,
+        run: ->(_, context) { Admin.run_battery(%w[conservation off], run: context[:run], sys_root: context[:sys_root]) } },
+      { name: 'on', summary: 'Enable Lenovo battery conservation (sudo)', help_words: CommandLine::HELP_FLAGS,
+        run: ->(_, context) { Admin.run_battery(%w[conservation on], run: context[:run], sys_root: context[:sys_root]) } }
+    ].freeze
+    GITHUB_SSH = [
+      { name: 'create', summary: 'Create or reuse the GitHub SSH key and copy its public key', help_words: CommandLine::HELP_FLAGS,
+        run: ->(_, context) { Admin.run_github_ssh('create', home: context[:home], run: context[:run]) } },
+      { name: 'test', summary: 'Test SSH authentication with GitHub', help_words: CommandLine::HELP_FLAGS,
+        run: ->(_, context) { Admin.run_github_ssh('test', home: context[:home], run: context[:run]) } }
+    ].freeze
+    VOICE = [
+      { name: 'start', summary: 'Start Voxtype dictation and load its configured model', help_words: CommandLine::HELP_FLAGS,
+        run: ->(_, context) { Admin.run_voice('start', run: context[:run]) } },
+      { name: 'stop', summary: 'Stop Voxtype dictation and release its model memory', help_words: CommandLine::HELP_FLAGS,
+        run: ->(_, context) { Admin.run_voice('stop', run: context[:run]) } }
+    ].freeze
 
     COMMAND = {
       name: 'admin', aliases: ['a'], summary: 'Manage workstation services',
       help: {
-        usage: ['archon admin battery status', 'archon admin battery conservation <on|off>',
-                'archon admin github ssh <create|test>', 'archon admin voice <start|stop>'],
+        usage: ['archon admin battery status',
+                "archon admin battery conservation <#{CommandLine.command_names(CONSERVATION).join('|')}>",
+                "archon admin github ssh <#{CommandLine.command_names(GITHUB_SSH).join('|')}>",
+                "archon admin voice <#{CommandLine.command_names(VOICE).join('|')}>"],
         notes: <<~TEXT.chomp
           Voice commands preserve model files and login startup settings and need no sudo.
           Battery commands require Lenovo conservation support. No boot service is installed.
@@ -24,30 +44,13 @@ module Archon
       entry: ->(arguments, _) { Admin.run_admin(arguments) },
       commands: [
         { name: 'battery', commands: [
-          { name: 'conservation', commands: [
-            { name: 'off', summary: 'Allow a full battery charge (sudo)', help_words: HELP_FLAGS,
-              run: ->(_, context) { Admin.run_battery(%w[conservation off], run: context[:run], sys_root: context[:sys_root]) } },
-            { name: 'on', summary: 'Enable Lenovo battery conservation (sudo)', help_words: HELP_FLAGS,
-              run: ->(_, context) { Admin.run_battery(%w[conservation on], run: context[:run], sys_root: context[:sys_root]) } }
-          ] },
-          { name: 'status', summary: 'Show charge, charging state, and conservation', help_words: HELP_FLAGS,
+          { name: 'conservation', commands: CONSERVATION },
+          { name: 'status', summary: 'Show charge, charging state, and conservation', help_words: CommandLine::HELP_FLAGS,
             run: ->(_, context) { Admin.run_battery(%w[status], run: context[:run], sys_root: context[:sys_root]) } }
         ] },
-        { name: 'github', commands: [
-          { name: 'ssh', commands: [
-            { name: 'create', summary: 'Create or reuse the GitHub SSH key and copy its public key', help_words: HELP_FLAGS,
-              run: ->(_, context) { Admin.run_github_ssh('create', home: context[:home], run: context[:run]) } },
-            { name: 'test', summary: 'Test SSH authentication with GitHub', help_words: HELP_FLAGS,
-              run: ->(_, context) { Admin.run_github_ssh('test', home: context[:home], run: context[:run]) } }
-          ] }
-        ] },
+        { name: 'github', commands: [{ name: 'ssh', commands: GITHUB_SSH }] },
         { name: 'help', hidden: true, kind: :help, target: true },
-        { name: 'voice', commands: [
-          { name: 'start', summary: 'Start Voxtype dictation and load its configured model', help_words: HELP_FLAGS,
-            run: ->(_, context) { Admin.run_voice('start', run: context[:run]) } },
-          { name: 'stop', summary: 'Stop Voxtype dictation and release its model memory', help_words: HELP_FLAGS,
-            run: ->(_, context) { Admin.run_voice('stop', run: context[:run]) } }
-        ] }
+        { name: 'voice', commands: VOICE }
       ]
     }.freeze
 

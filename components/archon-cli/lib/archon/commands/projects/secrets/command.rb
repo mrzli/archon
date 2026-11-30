@@ -33,7 +33,7 @@ module Archon
           run: lambda do |_, context|
             Secrets.sync_templates(Secrets.store_path(context[:home], context[:data_home]), File.expand_path('projects/personal', context[:home]))
           end },
-        { name: 'help', aliases: %w[-h --help], summary: 'Show secrets help or command-specific help', kind: :help, target: true,
+        { name: 'help', aliases: CommandLine::HELP_FLAGS, summary: 'Show secrets help or command-specific help', kind: :help, target: true,
           help: { usage: ['archon projects secrets help [command]'], description: 'Show secrets help or detailed help for one secrets command.' },
           errors: { arguments: "Unexpected help argument: %<first>s\n%<help>s" } }
       ]

@@ -7,23 +7,25 @@ module Archon
   module Drives
     extend self
 
-    USAGE_ERROR = "Expected eject or list.\n\n%<help>s".freeze
+    COMMANDS = [
+      { name: 'eject', summary: 'Choose a drive, unmount its filesystems, and power it off', help_words: CommandLine::HELP_FLAGS,
+        run: ->(_, context) { Drives.manage_drives('eject', **context) } },
+      { name: 'help', hidden: true, kind: :help, target: true },
+      { name: 'list', summary: 'Show removable drives, their partitions, and mount points', help_words: CommandLine::HELP_FLAGS,
+        run: ->(_, context) { Drives.manage_drives('list', **context) } }
+    ].freeze
+    NAMES = CommandLine.command_names(COMMANDS)
+    USAGE_ERROR = "Expected #{NAMES.join(' or ')}.\n\n%<help>s".freeze
 
     COMMAND = {
       name: 'drives', aliases: ['d'], summary: 'List or eject removable drives',
       help: {
-        usage: ['archon drives eject', 'archon drives list'],
+        usage: NAMES.map { |name| "archon drives #{name}" },
         notes: 'Requires lsblk. Eject also requires udisksctl and an interactive terminal.'
       },
       errors: { missing: USAGE_ERROR, unknown: USAGE_ERROR, arguments: USAGE_ERROR },
       entry: ->(arguments, _) { Drives.run_drives(arguments) },
-      commands: [
-        { name: 'eject', summary: 'Choose a drive, unmount its filesystems, and power it off', help_words: CommandLine::HELP_FLAGS,
-          run: ->(_, context) { Drives.manage_drives('eject', **context) } },
-        { name: 'help', hidden: true, kind: :help, target: true },
-        { name: 'list', summary: 'Show removable drives, their partitions, and mount points', help_words: CommandLine::HELP_FLAGS,
-          run: ->(_, context) { Drives.manage_drives('list', **context) } }
-      ]
+      commands: COMMANDS
     }.freeze
 
     def run_drives(arguments, run: Shared.method(:run_process), picker: method(:pick_drive))

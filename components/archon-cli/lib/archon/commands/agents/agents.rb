@@ -8,12 +8,20 @@ module Archon
   module Agents
     extend self
 
-    USAGE_ERROR = "Expected reload or restart.\n\n%<help>s".freeze
+    COMMANDS = [
+      { name: 'help', hidden: true, kind: :help, target: true },
+      { name: 'reload', summary: 'Run Archon setup, then restart all agent sessions', help_words: CommandLine::HELP_FLAGS,
+        run: ->(_, context) { Agents.reload(setup: context[:setup], run: context[:run]) } },
+      { name: 'restart', summary: 'Restart all Claude Code and Codex CLI sessions', help_words: CommandLine::HELP_FLAGS,
+        run: ->(_, context) { context[:restart].call } }
+    ].freeze
+    NAMES = CommandLine.command_names(COMMANDS)
+    USAGE_ERROR = "Expected #{NAMES.join(' or ')}.\n\n%<help>s".freeze
 
     COMMAND = {
       name: 'agents', aliases: ['g'], summary: 'Restart agent sessions, optionally after setup',
       help: {
-        usage: ['archon agents <reload|restart>'],
+        usage: ["archon agents <#{NAMES.join('|')}>"],
         notes: <<~TEXT.chomp
           Restart covers agent sessions in running Herdr and tmux sessions.
           Run from a separate shell with agent sessions idle and input boxes empty.
@@ -23,13 +31,7 @@ module Archon
       },
       errors: { missing: USAGE_ERROR, unknown: USAGE_ERROR, arguments: USAGE_ERROR },
       entry: ->(arguments, _) { Agents.run_agents(arguments) },
-      commands: [
-        { name: 'help', hidden: true, kind: :help, target: true },
-        { name: 'reload', summary: 'Run Archon setup, then restart all agent sessions', help_words: CommandLine::HELP_FLAGS,
-          run: ->(_, context) { Agents.reload(setup: context[:setup], run: context[:run]) } },
-        { name: 'restart', summary: 'Restart all Claude Code and Codex CLI sessions', help_words: CommandLine::HELP_FLAGS,
-          run: ->(_, context) { context[:restart].call } }
-      ]
+      commands: COMMANDS
     }.freeze
 
     def run_agents(arguments, restart: method(:restart), setup: Setup.method(:run_setup), run: Shared.method(:run_process))

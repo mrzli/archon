@@ -101,6 +101,44 @@ test('__complete offers commands, short forms, options, and values for the word 
   end
 end
 
+NODE_KEYS = %i[name aliases summary hidden help errors commands kind target options help_words entry run].freeze
+HELP_KEYS = %i[usage description notes help_option].freeze
+OPTION_KEYS = %i[names summary value values].freeze
+
+def leaves(node)
+  node[:commands] ? node[:commands].flat_map { |child| leaves(child) } : [node]
+end
+
+# Checks a node of the real description; path holds it and its ancestors.
+def check_command(path)
+  node = path.last
+  name = path.map { |ancestor| ancestor[:name] }.join(' ')
+  nearest = ->(&found) { path.reverse.find(&found) }
+  assert (node.keys - NODE_KEYS).empty?, "#{name} has unknown keys #{node.keys - NODE_KEYS}"
+  assert (node.fetch(:help, {}).keys - HELP_KEYS).empty?, "#{name} has unknown help keys"
+  node.fetch(:options, []).each { |option| assert (option.keys - OPTION_KEYS).empty?, "#{name} has unknown option keys" }
+  assert nearest.call { |ancestor| ancestor[:help] }, "#{name} has no help"
+  if node[:commands]
+    %i[missing unknown].each do |kind|
+      assert nearest.call { |ancestor| ancestor.dig(:errors, kind) }, "#{name} has no #{kind} usage error"
+    end
+    node[:commands].each { |child| check_command(path + [child]) }
+  else
+    # An entry without run parses its own words.
+    unless node[:entry] && !node[:run]
+      assert nearest.call { |ancestor| ancestor.dig(:errors, :arguments) }, "#{name} has no arguments usage error"
+    end
+    # A command without run is dispatched by an entry above it whose commands all lack run.
+    dispatched = node[:run] || node[:entry] || node[:kind] == :help ||
+                 nearest.call { |ancestor| ancestor[:entry] && leaves(ancestor).none? { |leaf| leaf[:run] } }
+    assert dispatched, "#{name} is never run"
+  end
+end
+
+test('every command in the description has help, usage errors, a way to run, and only known keys') do
+  check_command([Archon::COMMAND])
+end
+
 test('__complete stays out of help') do
   [['--help'], %w[help]].each { |arguments| assert !run_cli(arguments)[:stdout].include?('__complete') }
   equal 2, run_cli(%w[help __complete])[:status]

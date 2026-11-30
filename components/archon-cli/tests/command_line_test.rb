@@ -183,6 +183,10 @@ test('completions offer whole matching choices, with dash words only after a das
   equal [], complete.call
 end
 
+test('command names leave out hidden commands') do
+  equal %w[battery delegate group help], CommandLine.command_names(example_tree.fetch(:commands))
+end
+
 test('completions print the words format, or nothing with status 1') do
   equal [0, "words\nclaude\ncodex\n", ''], capture { CommandLine.print_completions(example_tree, ['g', 'start', '--ai', '']) }
   equal [1, '', ''], capture { CommandLine.print_completions(example_tree, %w[unknown x]) }

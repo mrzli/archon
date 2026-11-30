@@ -45,7 +45,7 @@ module Archon
           help: { usage: ['archon projects sync [options]'],
                   description: 'Update existing local repositories and clone missing remote repositories.', help_option: HELP_OPTION },
           help_words: CommandLine::HELP_FLAGS, run: ->(_, context) { Projects.sync_all(context[:root]) } },
-        { name: 'help', aliases: %w[-h --help], summary: 'Show global or command-specific help', kind: :help, target: true,
+        { name: 'help', aliases: CommandLine::HELP_FLAGS, summary: 'Show global or command-specific help', kind: :help, target: true,
           help: { usage: ['archon projects help [command]'], description: 'Show global help or detailed help for one command.' },
           errors: { arguments: "Unexpected help argument: %<first>s\n%<help>s" } }
       ]

@@ -7,12 +7,29 @@ module Archon
   module VisualStudioCode
     extend self
 
-    USAGE_ERROR = "Expected start or stop.\n\n%<help>s".freeze
+    COMMANDS = [
+      { name: 'help', hidden: true, kind: :help, target: true },
+      { name: 'start', help_words: CommandLine::HELP_FLAGS,
+        summary: <<~TEXT.chomp,
+          Open a Hyprland tabbed group of projects. With no group open, choose a
+          workspace on the focused monitor and projects. With a group open, choose
+          which projects have a window in it: newly checked projects join it, and
+          unchecked ones close after you confirm
+        TEXT
+        run: lambda do |_, context|
+          VisualStudioCode.start_windows(context[:state_path], timeout: TIMEOUT,
+            **context.slice(:home, :run, :picker, :confirm, :launch))
+        end },
+      { name: 'stop', summary: 'Close ALL VS Code windows in the current Hyprland session', help_words: CommandLine::HELP_FLAGS,
+        run: ->(_, context) { VisualStudioCode.stop_all_windows(context[:state_path], run: context[:run]) } }
+    ].freeze
+    NAMES = CommandLine.command_names(COMMANDS)
+    USAGE_ERROR = "Expected #{NAMES.join(' or ')}.\n\n%<help>s".freeze
 
     COMMAND = {
       name: 'visual-studio-code', aliases: ['vsc'], summary: 'Open, update, or stop grouped VS Code projects',
       help: {
-        usage: ['archon workspaces visual-studio-code <start|stop>', 'archon w vsc <start|stop>'],
+        usage: ["archon workspaces visual-studio-code <#{NAMES.join('|')}>", "archon w vsc <#{NAMES.join('|')}>"],
         notes: <<~TEXT.chomp
           Start requires an interactive terminal, and hyprctl and code on PATH.
           A new group also requires Omarchy's per-monitor workspaces.
@@ -25,22 +42,7 @@ module Archon
       },
       errors: { missing: USAGE_ERROR, unknown: USAGE_ERROR, arguments: USAGE_ERROR },
       entry: ->(arguments, context) { VisualStudioCode.run_visual_studio_code(arguments, home: context[:home]) },
-      commands: [
-        { name: 'help', hidden: true, kind: :help, target: true },
-        { name: 'start', help_words: CommandLine::HELP_FLAGS,
-          summary: <<~TEXT.chomp,
-            Open a Hyprland tabbed group of projects. With no group open, choose a
-            workspace on the focused monitor and projects. With a group open, choose
-            which projects have a window in it: newly checked projects join it, and
-            unchecked ones close after you confirm
-          TEXT
-          run: lambda do |_, context|
-            VisualStudioCode.start_windows(context[:state_path], timeout: TIMEOUT,
-              **context.slice(:home, :run, :picker, :confirm, :launch))
-          end },
-        { name: 'stop', summary: 'Close ALL VS Code windows in the current Hyprland session', help_words: CommandLine::HELP_FLAGS,
-          run: ->(_, context) { VisualStudioCode.stop_all_windows(context[:state_path], run: context[:run]) } }
-      ]
+      commands: COMMANDS
     }.freeze
 
     # How long to wait for a new window to appear and for closed windows to go.

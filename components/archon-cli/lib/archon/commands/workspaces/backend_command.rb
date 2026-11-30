@@ -19,12 +19,18 @@ module Archon
       Each project has a shell and the selected AI tool.
     TEXT
 
+    # The actions have no run: the backend's entry runs them through parse_arguments,
+    # because they share one body.
+    BACKEND_ACTIONS = [
+      { name: 'kill' }, { name: 'restart', options: [AI_OPTION] }, { name: 'start', options: [AI_OPTION] }, { name: 'stop' }
+    ].freeze
+
     # Describes a backend whose actions are kill, restart, start, and stop.
     def backend_command(name, aliases:, summary:, notes:, entry:)
       {
         name: name, aliases: aliases, summary: summary,
         help: {
-          usage: ["archon workspaces #{name} <kill|restart|start|stop> [options]"],
+          usage: ["archon workspaces #{name} <#{CommandLine.command_names(BACKEND_ACTIONS).join('|')}> [options]"],
           help_option: 'Show this help', notes: "#{ACTION_NOTES}\n\n#{notes}"
         },
         errors: {
@@ -32,7 +38,7 @@ module Archon
           arguments: "Invalid workspace options: %<all>s\n\n%<help>s"
         },
         entry: entry,
-        commands: [{ name: 'kill' }, { name: 'restart', options: [AI_OPTION] }, { name: 'start', options: [AI_OPTION] }, { name: 'stop' }]
+        commands: BACKEND_ACTIONS
       }.freeze
     end
   end

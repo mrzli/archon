@@ -36,7 +36,7 @@ module Archon
             help_option: 'Show help for this command'
           },
           help_words: CommandLine::HELP_FLAGS, run: ->(_, context) { Libraries.run_packages('graph', Libraries.packages_root(context[:home])) } },
-        { name: 'help', aliases: %w[-h --help], summary: 'Show libs help or command-specific help', kind: :help, target: true,
+        { name: 'help', aliases: CommandLine::HELP_FLAGS, summary: 'Show libs help or command-specific help', kind: :help, target: true,
           help: { usage: ['archon projects libs help [command]'], description: 'Show libs help or detailed help for one libs command.' },
           errors: { arguments: "Unexpected help argument: %<first>s\n%<help>s" } }
       ]

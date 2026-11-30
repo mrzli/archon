@@ -35,6 +35,11 @@ module Archon
     HELP_WORDS = %w[help -h --help].freeze
     HELP_FLAGS = %w[-h --help].freeze
 
+    # The names of the visible commands, for usage and error text that lists them.
+    def command_names(commands)
+      commands.reject { |command| command[:hidden] }.map { |command| command.fetch(:name) }
+    end
+
     # Prints help or a usage error, hands over to an entry, or runs the command.
     def run(start, arguments, context)
       result = resolve(start, arguments)
