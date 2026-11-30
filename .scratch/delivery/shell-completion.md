@@ -43,7 +43,7 @@ Design: [shell-completion.md](../design/shell-completion.md). User branch:
 - Model: Haiku, documentation only.
 - Footprint: `data/home/projects/`, `data/AGENTS.md`, `.scratch/backlog.md`.
 - Depends on: none.
-- Status: integrated on `jslib-owner-folder`; awaiting merge approval.
+- Status: integrated into master.
 
 ## 4. Skip hidden folders in project discovery
 
@@ -54,4 +54,4 @@ Design: [shell-completion.md](../design/shell-completion.md). User branch:
 - Footprint: `workspaces/project_selection.rb`, `tests/workspaces_test.rb`, the
   workspaces README.
 - Depends on: 3 (same branch).
-- Status: integrated on `jslib-owner-folder`; awaiting merge approval.
+- Status: integrated into master.
