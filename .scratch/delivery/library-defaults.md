@@ -17,4 +17,13 @@ Source: handoff from the mrzli-jslib `.meta` repository
   question.
 - Footprint: `data/home/.codex/AGENTS.md` only.
 - Depends on: none.
-- Status: in progress.
+- Status: integrated on `library-defaults`; not yet in `master`.
+- Commits: c296646 allow documented defaults in a library's public functions.
+- Times: started 2026-12-01 10:24, integrated 10:25, ~1 min; fork run 14 s,
+  review 18 s.
+- Measurements: fork of this session (Opus), no restarts, stalls, or
+  takeovers; Opus review found 0 blocking, 0 major, 1 minor, 1 nit; no fix
+  rounds; first `git diff --check` run passed; 66,739 tokens.
+- Open: the review's minor finding, that the next paragraph's "the unit
+  never fills a gap itself" reads as overriding the new exception, waits on
+  the user.
