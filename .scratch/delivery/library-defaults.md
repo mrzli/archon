@@ -17,7 +17,7 @@ Source: handoff from the mrzli-jslib `.meta` repository
   question.
 - Footprint: `data/home/.codex/AGENTS.md` only.
 - Depends on: none.
-- Status: integrated on `library-defaults`; not yet in `master`.
+- Status: integrated and merged into `master`.
 - Commits: c296646 allow documented defaults in a library's public functions;
   234f0ae reconcile the fill-in rule with library defaults.
 - Times: started 2026-12-01 10:24, integrated 10:25, ~1 min; fork run 14 s,
