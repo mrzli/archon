@@ -24,6 +24,9 @@ Source: handoff from the `mrzli-jslib/.meta` session `e09513ba/Claude-1/A6f1a`
   `projects.rb`, `README.md`; `components/archon-cli/README.md`; root
   `README.md` only if it lists subcommands; `components/archon-cli/tests/`.
 - Depends on: none.
-- Status: agreed.
-- Times:
-- Measurements:
+- Status: integrated.
+- Commits: ac579c9.
+- Times: started 15:34, integrated 15:38, 4 min; implementer run 2 min 42 s.
+- Measurements: Haiku, no restarts, stalls, or takeovers; Opus review: 0
+  blocking, 0 major, 1 minor (fixed), 1 nit (left: no test for stray
+  options); 1 fix round, not escalated; first check run passed; 102k tokens.
