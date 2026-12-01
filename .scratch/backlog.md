@@ -68,19 +68,3 @@ Added 2026-11-29, a nit left open by the review of the VS Code part of the
 workspace `start` that adds and closes projects. When `arc w vsc start` adds
 tabs to a single tracked window and adding them fails, that window stays a
 one-window tabbed group instead of going back to a plain window.
-
-## 8. Skills for the mrzli-jslib owner folder
-
-Added 2026-11-30. The owner folder `~/projects/personal/mrzli-jslib` may need
-skills of its own, and it has none yet. Planned layout, taken up when the first
-skill for that folder is needed:
-
-- Put each skill at `.agents/skills/<name>/SKILL.md`, which Codex reads.
-- Add a relative symlink at `.claude/skills/<name>` to `../../.agents/skills/<name>`,
-  which Claude reads.
-- Add `.agents/skills` and `.claude/skills` to `data/home-replace-directories.txt`,
-  so skills removed from Archon are also deleted on the machine.
-- Test with the first skill how Codex finds skills outside a Git repository.
-  The docs do not cover a folder outside a repository. Inside a library, both
-  tools stop at the repository root, so sessions there do not see these skills.
-- Create no empty skill folders before a skill exists.
