@@ -28,5 +28,11 @@ proceeding before `.meta/bin/dev` reached `.meta` `master`.
   `tests/bin/gh`, and `commands/workspaces/README.md`, which mention the
   search terms.
 - Depends on: none.
-- Status: in progress.
-- Times: started 2026-12-01 03:53.
+- Status: integrated.
+- Commits: a9536de remove the projects libs command; b8ce72f apply the
+  review's fixes to the libs removal.
+- Times: started 2026-12-01 03:53, integrated about 04:00, ~7 min; implementer
+  run 4 min 25 s.
+- Measurements: Haiku, no restarts, stalls, or takeovers; Opus review found
+  0 blocking, 0 major, 1 minor, 2 nits, fixed in one round on Haiku; first
+  `bash tests/test.sh` run passed; 134,764 tokens.
