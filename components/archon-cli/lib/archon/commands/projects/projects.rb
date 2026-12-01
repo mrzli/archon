@@ -1,6 +1,7 @@
 require_relative 'command'
 require_relative 'github_inventory'
 require_relative 'libs/libs'
+require_relative 'meta_links'
 require_relative 'refresh_list'
 require_relative 'secrets/secrets'
 require_relative 'sync_workflow'
@@ -30,9 +31,10 @@ module Archon
 
     def sync_all(root)
       FileUtils.mkdir_p(root)
-      sync_repositories(remote: method(:remote_repositories), local: -> { local_repositories(root) }, key: method(:repository_key),
-        get_name: method(:repository_name), clone: ->(repository) { clone_repository(repository, root) },
-        reserved: method(:reserved_repository?))
+      status = sync_repositories(remote: method(:remote_repositories), local: -> { local_repositories(root) },
+        key: method(:repository_key), get_name: method(:repository_name),
+        clone: ->(repository) { clone_repository(repository, root) }, reserved: method(:reserved_repository?))
+      [status, apply_meta_link_changes(meta_link_changes(root), dry_run: false)].max
     end
 
     # Delete removes every local repository; prune removes those that no longer exist remotely.
@@ -40,23 +42,37 @@ module Archon
       destructive_workflow(command, dry_run: dry_run, root: root, required_root: required_root,
         local: -> { local_repositories(root) }, remote: ->(refresh) { remote_repositories(command == 'prune' && !refresh) },
         prunable: ->(remote) { prunable_repositories(remote, root) }, key: method(:repository_key),
-        get_name: method(:repository_name), empty_message: empty_message(root))
+        get_name: method(:repository_name), empty_message: empty_message(root),
+        remove: ->(repositories) { remove_repositories_and_meta_links(repositories) })
+    end
+
+    # Removing a meta repository leaves its owner's links dangling, so they go with it.
+    def remove_repositories_and_meta_links(repositories)
+      status = remove_repositories(repositories)
+      owners = repositories.select { |repository| repository[:name] == META_REPOSITORY && !Shared.path_exists?(repository[:path]) }
+                           .map { |repository| { name: repository[:owner], path: File.dirname(repository[:path]) } }
+      [status, apply_meta_link_changes(owners.flat_map { |owner| owner_meta_link_changes(owner) }, dry_run: false)].max
     end
 
     def empty_message(root)
       "No local Git repositories found under #{root}/<owner>/<repository>."
     end
 
-    def local_repositories(root)
+    def owner_folders(root)
       begin
-        owners = Dir.children(root)
+        names = Dir.children(root)
       rescue Errno::ENOENT
         return []
       end
       # GitHub owner names cannot start with a dot, so hidden directories are never owner folders.
-      owners.select { |owner| !owner.start_with?('.') && File.lstat(File.join(root, owner)).directory? }.flat_map do |owner|
-        child_repositories(File.join(root, owner)).reject { |repository| reserved_repository?(repository) }.map do |repository|
-          repository.merge(owner: owner, name_with_owner: "#{owner}/#{repository[:name]}")
+      names.select { |name| !name.start_with?('.') && File.lstat(File.join(root, name)).directory? }.sort
+           .map { |name| { name: name, path: File.join(root, name) } }
+    end
+
+    def local_repositories(root)
+      owner_folders(root).flat_map do |owner|
+        child_repositories(owner[:path]).reject { |repository| reserved_repository?(repository) }.map do |repository|
+          repository.merge(owner: owner[:name], name_with_owner: "#{owner[:name]}/#{repository[:name]}")
         end
       end.sort_by { |repository| repository_key(repository) }
     end

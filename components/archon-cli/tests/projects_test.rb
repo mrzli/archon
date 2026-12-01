@@ -148,3 +148,155 @@ test('projects refresh-list reports a missing npm') do
     equal "Could not refresh mrzli/repos: npm was not found\n", result[:stderr]
   end
 end
+
+def meta_root_entries(owner_path, *names)
+  names.each do |name|
+    path = File.join(owner_path, '.meta/root', name)
+    FileUtils.mkdir_p(File.dirname(path))
+    name.start_with?('.') ? FileUtils.mkdir_p(path) : File.write(path, name)
+  end
+end
+
+def owner_links(owner_path)
+  Dir.children(owner_path).select { |name| File.symlink?(File.join(owner_path, name)) }.sort
+     .to_h { |name| [name, File.readlink(File.join(owner_path, name))] }
+end
+
+test('projects meta links new entries, repairs and removes its own links, and leaves others alone') do
+  fixture do |fixture|
+    owner = File.join(fixture[:home], 'projects/personal/owner')
+    meta_root_entries(owner, 'AGENTS.md', '.claude', 'nested/deep.md', 'renamed.md')
+    File.symlink(File.join(owner, '.meta/root/AGENTS.md'), File.join(owner, 'renamed.md'))
+    File.symlink('.meta/root/removed.md', File.join(owner, 'removed.md'))
+    File.symlink('.meta/root/../root/AGENTS.md', File.join(owner, 'also-owned'))
+    File.symlink('elsewhere', File.join(owner, 'unrelated'))
+    File.symlink('.meta/rootless/x', File.join(owner, 'lookalike'))
+    result = run_archon(%w[projects meta])
+    equal 0, result[:status]
+    equal "Linked owner/.claude -> .meta/root/.claude\nLinked owner/AGENTS.md -> .meta/root/AGENTS.md\n" \
+          "Linked owner/nested -> .meta/root/nested\nRepaired owner/renamed.md -> .meta/root/renamed.md\n" \
+          "Removed link owner/also-owned\nRemoved link owner/removed.md\n", result[:stdout]
+    equal '', result[:stderr]
+    equal({ '.claude' => '.meta/root/.claude', 'AGENTS.md' => '.meta/root/AGENTS.md', 'lookalike' => '.meta/rootless/x',
+            'nested' => '.meta/root/nested', 'renamed.md' => '.meta/root/renamed.md', 'unrelated' => 'elsewhere' },
+          owner_links(owner))
+    equal 'AGENTS.md', File.read(File.join(owner, 'AGENTS.md'))
+    assert File.directory?(File.join(owner, '.claude'))
+    result = run_archon(%w[projects meta])
+    equal 0, result[:status]
+    equal "Owner folder links are up to date.\n", result[:stdout]
+  end
+end
+
+test('projects meta reports files and foreign links in the way without replacing them') do
+  fixture do |fixture|
+    owner = File.join(fixture[:home], 'projects/personal/owner')
+    meta_root_entries(owner, 'AGENTS.md', 'linked.md', 'tools', 'other.md')
+    File.write(File.join(owner, 'AGENTS.md'), 'local copy')
+    FileUtils.mkdir_p(File.join(owner, 'tools/.git'))
+    File.symlink('elsewhere', File.join(owner, 'other.md'))
+    result = run_archon(%w[projects meta])
+    equal 1, result[:status]
+    equal "Linked owner/linked.md -> .meta/root/linked.md\n", result[:stdout]
+    %w[AGENTS.md other.md tools].each do |name|
+      assert result[:stderr].include?("Not linked owner/#{name}: #{File.join(owner, name)} already exists and is not a link " \
+                                      'into .meta/root/. Move it away to link it.'), result[:stderr]
+    end
+    equal 'local copy', File.read(File.join(owner, 'AGENTS.md'))
+    equal 'elsewhere', File.readlink(File.join(owner, 'other.md'))
+    assert File.directory?(File.join(owner, 'tools/.git'))
+  end
+end
+
+test('projects meta gives owners without a meta root nothing and removes their leftover links') do
+  fixture do |fixture|
+    root = File.join(fixture[:home], 'projects/personal')
+    FileUtils.mkdir_p(File.join(root, 'plain/repository/.git'))
+    FileUtils.mkdir_p(File.join(root, 'empty-meta/.meta/.git'))
+    FileUtils.mkdir_p(File.join(root, 'leftover'))
+    File.symlink('.meta/root/AGENTS.md', File.join(root, 'leftover/AGENTS.md'))
+    result = run_archon(%w[projects meta])
+    equal 0, result[:status]
+    equal "Removed link leftover/AGENTS.md\n", result[:stdout]
+    equal ['repository'], Dir.children(File.join(root, 'plain'))
+    equal ['.meta'], Dir.children(File.join(root, 'empty-meta'))
+    equal [], Dir.children(File.join(root, 'leftover'))
+  end
+end
+
+test('projects meta treats a missing root as up to date and does not create it') do
+  fixture do |fixture|
+    result = run_archon(%w[projects meta])
+    equal 0, result[:status]
+    equal "Owner folder links are up to date.\n", result[:stdout]
+    assert !File.exist?(File.join(fixture[:home], 'projects'))
+  end
+end
+
+test('projects meta dry run lists link changes and reports collisions without changing anything') do
+  fixture do |fixture|
+    owner = File.join(fixture[:home], 'projects/personal/owner')
+    meta_root_entries(owner, 'AGENTS.md', 'new.md', 'taken.md')
+    File.symlink('.meta/root/../root/AGENTS.md', File.join(owner, 'AGENTS.md'))
+    File.symlink('.meta/root/gone.md', File.join(owner, 'gone.md'))
+    File.write(File.join(owner, 'taken.md'), 'keep')
+    before = owner_links(owner)
+    result = run_archon(%w[projects meta --dry-run])
+    equal 1, result[:status]
+    equal "Dry run; the following links would change:\n  repair owner/AGENTS.md -> .meta/root/AGENTS.md\n" \
+          "  link owner/new.md -> .meta/root/new.md\n  remove owner/gone.md\n", result[:stdout]
+    assert result[:stderr].include?('Not linked owner/taken.md:'), result[:stderr]
+    equal before, owner_links(owner)
+    equal 'keep', File.read(File.join(owner, 'taken.md'))
+  end
+end
+
+test('projects sync links meta root entries after cloning') do
+  fixture do |fixture|
+    fake_github(fixture)
+    ENV['TEST_USER_REPOS'] = "1\ttest-user/.meta\tunused\tfalse\tpublic"
+    write_executable(File.join(fixture[:bin], 'git'), <<~'SH')
+      #!/bin/sh
+      [ "$1" = clone ] || exit 99
+      mkdir -p "$3/.git" "$3/root" && printf 'shared' > "$3/root/AGENTS.md"
+    SH
+    result = run_archon(%w[projects sync])
+    equal 0, result[:status]
+    assert result[:stdout].end_with?("test-user/.meta  cloned\nLinked test-user/AGENTS.md -> .meta/root/AGENTS.md\n"), result[:stdout]
+    equal 'shared', File.read(File.join(fixture[:home], 'projects/personal/test-user/AGENTS.md'))
+  end
+end
+
+test('removing a meta repository removes its owner links and keeps other owners links') do
+  fixture do |fixture|
+    root = File.join(fixture[:home], 'projects/personal')
+    %w[removed kept].each do |name|
+      owner = File.join(root, name)
+      meta_root_entries(owner, 'AGENTS.md')
+      FileUtils.mkdir_p(File.join(owner, '.meta/.git'))
+      File.symlink('.meta/root/AGENTS.md', File.join(owner, 'AGENTS.md'))
+    end
+    File.write(File.join(root, 'removed/notes.md'), 'keep')
+    repositories = Projects.local_repositories(root).select { |repository| repository[:owner] == 'removed' }
+    result, output, = capture { Projects.remove_repositories_and_meta_links(repositories) }
+    equal 0, result
+    assert output.include?('Removed link removed/AGENTS.md'), output
+    equal ['notes.md'], Dir.children(File.join(root, 'removed'))
+    equal({ 'AGENTS.md' => '.meta/root/AGENTS.md' }, owner_links(File.join(root, 'kept')))
+  end
+end
+
+test('removing other repositories leaves meta links in place') do
+  fixture do |fixture|
+    owner = File.join(fixture[:home], 'projects/personal/owner')
+    meta_root_entries(owner, 'AGENTS.md')
+    FileUtils.mkdir_p(File.join(owner, '.meta/.git'))
+    FileUtils.mkdir_p(File.join(owner, 'project/.git'))
+    File.symlink('.meta/root/AGENTS.md', File.join(owner, 'AGENTS.md'))
+    repositories = Projects.local_repositories(File.dirname(owner)).reject { |repository| repository[:name] == '.meta' }
+    result, output, = capture { Projects.remove_repositories_and_meta_links(repositories) }
+    equal 0, result
+    assert !output.include?('Removed link'), output
+    equal({ 'AGENTS.md' => '.meta/root/AGENTS.md' }, owner_links(owner))
+  end
+end

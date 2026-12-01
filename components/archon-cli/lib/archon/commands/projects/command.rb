@@ -25,6 +25,19 @@ module Archon
           help_words: CommandLine::HELP_FLAGS, options: [DRY_RUN],
           run: ->(options, context) { Projects.delete_repositories('delete', dry_run: options.key?('--dry-run'), root: context[:root], required_root: context[:required_root]) } },
         Libraries::COMMAND,
+        { name: 'meta', summary: 'Link meta repository root entries into owner folders',
+          help: { usage: ['archon projects meta [options]'],
+                  description: <<~TEXT.chomp,
+                    Link each top-level entry of <owner>/.meta/root/ into the owner folder.
+
+                    Creates missing links, repairs and removes links into .meta/root/, and
+                    reports other files in the way without replacing them. Works locally;
+                    "sync" runs the same step after updating repositories.
+                  TEXT
+                  help_option: HELP_OPTION },
+          help_words: CommandLine::HELP_FLAGS,
+          options: [{ names: %w[-n --dry-run], summary: 'List link changes without making them' }],
+          run: ->(options, context) { Projects.link_meta_roots(context[:root], dry_run: options.key?('--dry-run')) } },
         { name: 'prune', summary: 'Delete local repositories that no longer exist remotely',
           help: { usage: ['archon projects prune [options]'], description: 'Delete local repositories that no longer exist remotely.',
                   help_option: HELP_OPTION },
@@ -52,7 +65,11 @@ module Archon
           run: ->(options, context) { Projects.show_status(context[:root], fetch: options.key?('--fetch')) } },
         { name: 'sync', summary: 'Update existing repositories and clone missing repositories',
           help: { usage: ['archon projects sync [options]'],
-                  description: 'Update existing local repositories and clone missing remote repositories.', help_option: HELP_OPTION },
+                  description: <<~TEXT.chomp,
+                    Update existing local repositories and clone missing remote repositories,
+                    then link meta repository entries into owner folders as "meta" does.
+                  TEXT
+                  help_option: HELP_OPTION },
           help_words: CommandLine::HELP_FLAGS, run: ->(_, context) { Projects.sync_all(context[:root]) } },
         { name: 'help', aliases: CommandLine::HELP_FLAGS, summary: 'Show global or command-specific help', kind: :help, target: true,
           help: { usage: ['archon projects help [command]'], description: 'Show global help or detailed help for one command.' },

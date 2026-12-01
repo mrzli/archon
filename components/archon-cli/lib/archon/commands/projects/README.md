@@ -22,12 +22,38 @@ a meaning inside an owner folder: `.agents`, `.claude`, `.codex`, `.git`,
 clones a GitHub repository with a reserved name and reports it as skipped.
 `remote` marks it as not synced. Local folders with these names are ignored.
 
+## Meta repositories
+
+An owner's `.meta` repository, such as `mrzli-jslib/.meta`, may contain a
+`root/` folder. Each top-level entry of `<owner>/.meta/root/`, such as
+`AGENTS.md` or `.claude/`, appears in the owner folder as a symbolic link to
+that entry, such as `AGENTS.md -> .meta/root/AGENTS.md`. Nothing deeper is
+linked, so changes inside an entry take effect as soon as the meta repository
+is pulled, and editing a linked file edits the file in the meta repository.
+
+`meta` links the entries, and `sync` does the same after updating
+repositories:
+
+- A missing link is created.
+- A link that points into `.meta/root/` belongs to Archon. It is repaired when
+  it points to the wrong entry and removed when its entry no longer exists.
+- A file, folder, or other link in the way is never replaced. It is reported,
+  and the command exits with `1`. Move it away to link the entry.
+- An owner without `.meta/root/` gets no links.
+
+When `prune` or `delete` removes a `.meta` repository, it also removes that
+owner's links.
+
 ## Commands
 
 - `delete`: permanently delete every managed local repository after listing
   the targets and requiring confirmation. Use `--dry-run` to inspect them.
 - `libs`: build or graph the `@mrzli-jslib/*` packages in
   `~/projects/personal/mrzli-jslib`. See [libraries](./libs/README.md).
+- `meta`: link the entries of each `<owner>/.meta/root/` into the owner folder,
+  without network access. Use it after pulling a meta repository by hand or to
+  repair links. Use `--dry-run` to list the changes. See
+  [meta repositories](#meta-repositories).
 - `prune`: delete repositories absent from the filtered GitHub inventory, with
   inventory revalidation and the same confirmation safeguards. Use `--dry-run`
   to inspect them.
@@ -44,8 +70,8 @@ clones a GitHub repository with a reserved name and reports it as skipped.
   when a repository cannot be inspected or has a warning, such as a missing
   upstream branch or a failed fetch; local changes alone do not affect it.
 - `sync`: fetch and fast-forward clean repositories and clone missing
-  repositories over SSH. Failures do not prevent remaining repositories from
-  being processed. If the GitHub inventory cannot be listed, existing
+  repositories over SSH, then link meta repository entries like `meta`.
+  Failures do not prevent remaining repositories from being processed. If the GitHub inventory cannot be listed, existing
   repositories are still updated, nothing is cloned, and the command exits
   with `1`.
 - `help`: show global help or detailed help for one command.
