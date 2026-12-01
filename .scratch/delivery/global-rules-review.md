@@ -37,4 +37,11 @@ in a dense instruction file.
 
 Footprint: `data/home/.codex/AGENTS.md` only.
 
-Depends on: none. Status: in progress. Started 03:13.
+Depends on: none. Status: integrated.
+
+Commits: 3773fe2, 011c3c7, 3d6612f.
+Times: started 03:13, integrated 03:15; implementer run 1 min 11 s.
+Measurements: Sonnet, no restarts or stalls; Opus review found 0 blocking,
+1 major, 1 minor, 2 nits; the fix ran on Opus and its review found 1 minor
+and 3 nits (one outside the change), fixed in a second round and reviewed
+clean; first check run passed; 59k tokens.
