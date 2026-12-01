@@ -2,6 +2,7 @@ require 'fileutils'
 require 'json'
 require 'tempfile'
 require_relative 'project_picker'
+require_relative '../../shared/process'
 
 module Archon
   module WorkspaceProjects
@@ -19,8 +20,9 @@ module Archon
 
     def project_directories(root)
       return [] unless File.directory?(root) && !File.symlink?(root)
-      Dir.children(root).reject { |name| name.start_with?('.') }.map { |name| File.join(root, name) }
+      Dir.children(root).map { |name| File.join(root, name) }
          .select { |path| File.directory?(path) && !File.symlink?(path) }
+         .select { |path| !File.basename(path).start_with?('.') || Shared.path_exists?(File.join(path, '.git')) }
     end
 
     def state_directory(home:, state_home:)

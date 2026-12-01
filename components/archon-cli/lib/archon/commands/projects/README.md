@@ -11,10 +11,10 @@ Other files and directories under `~/projects/personal` are ignored.
 
 ## Dot repositories
 
-A repository whose name starts with `.`, such as `mrzli-jslib/.workspace`,
-holds its owner's shared infrastructure rather than a project. `delete`,
-`prune`, `remote`, `secrets`, `status`, and `sync` treat it like any other
-repository. `libs` and the `archon workspaces` project picker leave it out.
+A repository whose name starts with `.`, such as `mrzli-jslib/.meta`, holds
+its owner's shared infrastructure rather than a project. `libs` leaves it out,
+because it is not a library package. Every other command treats it like any
+other repository, and the `archon workspaces` project picker lists it.
 
 No repository may use these reserved names, because tools or GitHub give them
 a meaning inside an owner folder: `.agents`, `.claude`, `.codex`, `.git`,

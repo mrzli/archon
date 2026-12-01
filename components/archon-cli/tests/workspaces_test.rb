@@ -22,16 +22,20 @@ test('workspace list uses shared discovery and aliases without external commands
   end
 end
 
-test('discovery lists owner directories and their children without requiring Git, following symlinks, or listing hidden folders') do
+test('discovery lists owner directories and their children without requiring Git, following symlinks, or listing hidden folders that are not repositories') do
   fixture do |fixture|
     home = fixture[:home]
     equal [], Projects.discover_projects(home)
     expected = %w[cloned/z cloned/owner personal/owner/a personal/owner/space\ project].map do |relative|
       workspace_directory(fixture, relative)
     end
-    %w[cloned/.hidden personal/.hidden-owner/project personal/owner/.claude/worktrees].each do |relative|
+    %w[cloned/.hidden personal/.hidden-owner/project personal/owner/.claude/worktrees personal/owner/.empty/vendor/.git].each do |relative|
       workspace_directory(fixture, relative)
     end
+    expected += %w[cloned/.dotfiles personal/owner/.meta].map { |relative| File.dirname(workspace_directory(fixture, "#{relative}/.git")) }
+    File.write(File.join(workspace_directory(fixture, 'personal/owner/.worktree'), '.git'), "gitdir: elsewhere\n")
+    expected << File.join(home, 'projects/personal/owner/.worktree')
+    File.symlink(File.join(home, 'projects/personal/owner/.meta'), File.join(home, 'projects/personal/owner/.agents'))
     workspace_directory(fixture, 'cloned/owner/deep/nested')
     workspace_directory(fixture, 'personal/owner/a/vendor/nested')
     workspace_directory(fixture, 'personal/empty-owner')
