@@ -144,6 +144,8 @@ Keep project knowledge, such as rules, conventions, decisions, and design notes,
 
 Keep a project's work in progress, such as specifications, tickets, investigations, and reviews, in its `.scratch/` folder, and track it in Git. Remove a record there once nothing in it is open or still in use and no backlog item, plan, or other record points to it, such as a review whose findings are all done, dropped, or recorded elsewhere. Git history keeps it. Put transient, generated, or machine-specific files in `.scratch/temp/`, and make sure the project's `.gitignore` excludes it.
 
+When a project has a backlog, update a backlog item in the same change as the work that finishes it or changes what it describes. Before merging, check the backlog for other items the work made outdated.
+
 ## Working with the user
 
 The user keeps architecture and rules strict on purpose and errs on the side of caution. Do not push to loosen them for speed. When a rule has a concrete cost, name the cost instead.
