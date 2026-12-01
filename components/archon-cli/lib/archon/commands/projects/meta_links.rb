@@ -1,5 +1,4 @@
 require 'pathname'
-require_relative '../../shared/process'
 
 module Archon
   module Projects
@@ -79,19 +78,32 @@ module Archon
     end
 
     def apply_meta_link_change(change)
-      unless change[:type] == :link
-        # Remove only the link that was inspected; anything that replaced it in the meantime stays.
+      if change[:type] == :link
+        File.symlink(change[:target], change[:path])
+      else
+        # Replace or remove only the link that was inspected; anything that replaced it in the meantime stays.
         unless File.symlink?(change[:path]) && File.readlink(change[:path]) == change[:previous]
           raise 'it changed while links were being updated'
         end
-        File.unlink(change[:path])
+        change[:type] == :remove ? File.unlink(change[:path]) : replace_meta_link(change)
       end
-      File.symlink(change[:target], change[:path]) unless change[:type] == :remove
       puts meta_link_description(change, dry_run: false)
       true
     rescue StandardError => error
       warn "Could not #{change[:type]} #{meta_link_name(change)}: #{error.message}"
       false
+    end
+
+    # Renaming a new link over the old one keeps the entry present throughout, even when the repair fails.
+    def replace_meta_link(change)
+      temporary = File.join(File.dirname(change[:path]), ".#{change[:name]}.archon-link")
+      File.symlink(change[:target], temporary)
+      begin
+        File.rename(temporary, change[:path])
+      rescue StandardError
+        File.unlink(temporary)
+        raise
+      end
     end
 
     def meta_link_description(change, dry_run:)

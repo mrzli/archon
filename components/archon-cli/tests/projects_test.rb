@@ -1,4 +1,5 @@
 require_relative 'test_helpers'
+require_relative 'workspace_helpers'
 
 Projects = Archon::Projects
 
@@ -283,6 +284,23 @@ test('removing a meta repository removes its owner links and keeps other owners 
     assert output.include?('Removed link removed/AGENTS.md'), output
     equal ['notes.md'], Dir.children(File.join(root, 'removed'))
     equal({ 'AGENTS.md' => '.meta/root/AGENTS.md' }, owner_links(File.join(root, 'kept')))
+  end
+end
+
+test('projects delete removes meta links along with the meta repository') do
+  fixture do |fixture|
+    owner = File.join(fixture[:home], 'projects/personal/owner')
+    meta_root_entries(owner, 'AGENTS.md')
+    initialize_repository(File.join(owner, '.meta'))
+    File.symlink('.meta/root/AGENTS.md', File.join(owner, 'AGENTS.md'))
+    status, transcript = workspace_terminal(%w[projects delete]) do |master, wait|
+      wait.call('Type "delete"')
+      master.write("delete\ndelete\n")
+      wait.call('Removed link owner/AGENTS.md')
+    end
+    equal 0, status
+    assert transcript.include?('Deleted 1 repositories.'), transcript
+    equal [], Dir.children(owner)
   end
 end
 
