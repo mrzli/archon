@@ -80,6 +80,29 @@ test('project discovery preserves depth, sorting, symlink exclusion, and dry run
   end
 end
 
+test('projects local prints sorted repository paths only and nothing without repositories') do
+  fixture do |fixture|
+    root = File.join(fixture[:home], 'projects/personal')
+    result = run_archon(%w[projects local])
+    equal [0, ''], [result[:status], result[:stdout]]
+    %w[Beta/repository alpha/second alpha/first alpha/.meta alpha/.github alpha/.CLAUDE].each do |name|
+      FileUtils.mkdir_p(File.join(root, name, '.git'))
+    end
+    FileUtils.mkdir_p(File.join(root, 'alpha/not-a-repository'))
+    File.write(File.join(root, 'alpha/not-a-repository/file'), 'content')
+    expected = %w[alpha/.meta alpha/first alpha/second Beta/repository].map { |name| File.join(root, name) }
+    result = run_archon(%w[projects local])
+    equal [0, "#{expected.join("\n")}\n", ''], [result[:status], result[:stdout], result[:stderr]]
+    equal expected.join("\n") + "\n", run_archon(%w[p local])[:stdout]
+    FileUtils.rm_r(root)
+    result = run_archon(%w[projects local])
+    equal [0, '', ''], [result[:status], result[:stdout], result[:stderr]]
+    FileUtils.mkdir_p(root)
+    result = run_archon(%w[projects local])
+    equal [0, '', ''], [result[:status], result[:stdout], result[:stderr]]
+  end
+end
+
 test('projects sync skips reserved repository names and leaves local reserved folders alone') do
   fixture do |fixture|
     fake_github(fixture)

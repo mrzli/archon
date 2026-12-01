@@ -48,6 +48,11 @@ owner's links.
 
 - `delete`: permanently delete every managed local repository after listing
   the targets and requiring confirmation. Use `--dry-run` to inspect them.
+- `local`: print the absolute path of every local repository, one per line,
+  in the same order and with the same repositories as `status` and `sync`,
+  including dot repositories and excluding reserved names. Prints nothing and
+  exits with `0` when there are no repositories or the `~/projects/personal`
+  folder is missing. The output contains only paths, so scripts can read it.
 - `meta`: link the entries of each `<owner>/.meta/root/` into the owner folder,
   without network access. Use it after pulling a meta repository by hand or to
   repair links. Use `--dry-run` to list the changes. See

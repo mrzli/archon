@@ -81,6 +81,11 @@ module Archon
       local_repositories(root).reject { |repository| blacklisted?(repository) || names.include?(repository_key(repository)) }
     end
 
+    def list_local(root)
+      local_repositories(root).each { |repository| puts repository[:path] }
+      0
+    end
+
     def list_remote
       repositories = remote_repositories
       if repositories.empty?
