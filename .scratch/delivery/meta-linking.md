@@ -36,7 +36,14 @@ Footprint: `components/archon-cli/lib/archon/commands/projects/`
 (`projects_test.rb`, `git_workflows_test.rb`), shell completion if commands
 are listed there.
 
-Depends on: none. Status: in progress.
+Depends on: none. Status: integrated.
+
+Commits: cb4d6ba, e50404a (review fixes, shared with item 2).
+Times: started 02:33, integrated 02:45, 12 min; implementer run 8 min 17 s
+for items 1 and 2 together.
+Measurements: Opus, no restarts or stalls; Opus review found 0 blocking,
+0 major, 2 minor, 2 nits, fixed in one round on Opus; first check run
+passed; 133k tokens for the chain.
 
 ## 2. Stop copying the owner folder `AGENTS.md`
 
@@ -58,4 +65,6 @@ Footprint: `data/home/projects/`, `migrations/`,
 `components/archon-cli/tests/test-install-layout.sh`, docs naming the copied
 file.
 
-Depends on: 1. Status: in progress (chained).
+Depends on: 1. Status: integrated.
+
+Commits: f50aca2, ab0382f. Times and measurements: see item 1.
