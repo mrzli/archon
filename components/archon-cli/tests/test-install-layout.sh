@@ -82,14 +82,13 @@ test_repeated_overlay_copy() {
   archon_output="$(cd "$home" && HOME="$home" .local/bin/archon workspaces list)" || return
   alias_output="$(cd "$home" && HOME="$home" .local/bin/arc w list)" || return
   assert_equals "$archon_output" "$alias_output" || return
-  # The overlay manages an owner folder's instructions, so that folder exists before any clone.
-  assert_equals $'~/projects/personal/mrzli-jslib' "$archon_output" || return
-  assert_equals $'personal\npersonal/mrzli-jslib\npersonal/mrzli-jslib/AGENTS.md' \
-    "$(find "$home/projects" -mindepth 1 -printf '%P\n' | sort)" || return
+  # Owner folders get their files from meta repositories, so the overlay creates no project folders.
+  assert_equals 'No projects found under ~/projects/cloned or ~/projects/personal.' "$archon_output" || return
+  [[ ! -e $home/projects ]] || fail 'home overlay created ~/projects' || return
 
   mkdir -p "$home/projects/cloned/plain folder" "$home/projects/personal/owner/plain" || return
   archon_output="$(cd "$home" && HOME="$home" .local/bin/archon workspaces list)" || return
-  assert_equals $'~/projects/cloned/plain folder\n~/projects/personal/mrzli-jslib\n~/projects/personal/owner\n~/projects/personal/owner/plain' "$archon_output" || return
+  assert_equals $'~/projects/cloned/plain folder\n~/projects/personal/owner\n~/projects/personal/owner/plain' "$archon_output" || return
 
   archon_output="$(cd "$home" && HOME="$home" .local/bin/archon workspaces visual-studio-code --help)" || return
   alias_output="$(cd "$home" && HOME="$home" .local/bin/arc w vsc --help)" || return
