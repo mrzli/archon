@@ -19,7 +19,7 @@ test('project inventory keys and exclusions are case insensitive') do
   assert Projects.blacklisted?(repository, [], ['OWNER/REPO'])
   assert !Projects.blacklisted?(repository, [], [])
   %w[.agents .claude .codex .git .GitHub .vscode].each { |name| assert Projects.reserved_repository?({ name: name }) }
-  %w[.workspace github .github-old].each { |name| assert !Projects.reserved_repository?({ name: name }) }
+  %w[.meta github .github-old].each { |name| assert !Projects.reserved_repository?({ name: name }) }
   equal ['Owner/Repo'], Projects.blacklist_lookup_names(['Owner/Repo', 'OWNER/REPO', 'invalid'])
 end
 
@@ -66,7 +66,7 @@ end
 test('project discovery preserves depth, sorting, symlink exclusion, and dry run safety') do
   fixture do |fixture|
     root = File.join(fixture[:home], 'projects/personal')
-    %w[Beta/repository alpha/second alpha/first alpha/not-a-repository/nested direct/.git/repository alpha/.workspace
+    %w[Beta/repository alpha/second alpha/first alpha/not-a-repository/nested direct/.git/repository alpha/.meta
        alpha/.github alpha/.CLAUDE .claude/worktrees].each do |name|
       FileUtils.mkdir_p(File.join(root, name, '.git'))
     end
@@ -74,7 +74,7 @@ test('project discovery preserves depth, sorting, symlink exclusion, and dry run
     File.symlink(File.join(root, 'alpha/first'), File.join(root, 'alpha/symlink-repo'))
     result = run_archon(%w[projects delete --dry-run])
     equal 0, result[:status]
-    equal %w[alpha/.workspace alpha/first alpha/second Beta/repository].map { |name| File.join(root, name) }, result[:stdout].lines.drop(1).map(&:strip)
+    equal %w[alpha/.meta alpha/first alpha/second Beta/repository].map { |name| File.join(root, name) }, result[:stdout].lines.drop(1).map(&:strip)
     assert File.directory?(File.join(root, 'alpha/first/.git'))
   end
 end

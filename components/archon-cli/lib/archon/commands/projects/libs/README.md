@@ -1,7 +1,7 @@
 # Libraries command
 
 Build the JavaScript packages in `~/projects/personal/mrzli-jslib`. Each
-repository there is a package, except dot repositories such as `.workspace`.
+repository there is a package, except dot repositories such as `.meta`.
 Clone and update the packages with `archon projects sync`, like any other
 project.
 

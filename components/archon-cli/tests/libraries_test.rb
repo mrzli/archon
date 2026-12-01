@@ -10,7 +10,7 @@ test('library graph skips dot repositories and reads all dependency fields of im
       manifest[field] = { "@mrzli-jslib/dep-#{index}" => "file:../dep-#{index}" }
     end
     library(fixture, 'app', manifest)
-    library(fixture, '.workspace', '{ not a package')
+    library(fixture, '.meta', '{ not a package')
     library(fixture, 'ignored', { name: '@mrzli-jslib/ignored' }, git: false)
     library(fixture, 'ignored/nested', { name: '@mrzli-jslib/nested' })
     result = run_archon(%w[projects libs graph])

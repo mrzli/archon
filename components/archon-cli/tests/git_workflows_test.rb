@@ -100,14 +100,14 @@ test('sync reports reserved remote repositories as skipped without cloning them'
   get_name = ->(repo) { repo[:name] }
   operations = []
   status, output, = capture do
-    Projects.sync_repositories(remote: -> { [{ name: '.github' }, { name: '.workspace' }] },
+    Projects.sync_repositories(remote: -> { [{ name: '.github' }, { name: '.meta' }] },
       local: -> { [] }, key: get_name, get_name: get_name, reserved: ->(repo) { repo[:name] == '.github' },
       update: ->(_, _) { raise 'must not update' },
       clone: ->(repo) { operations << "clone #{repo[:name]}"; { succeeded: true, message: 'cloned' } })
   end
   equal 0, status
-  equal ['clone .workspace'], operations
-  assert output.include?('.github     skipped: reserved repository name'), output
+  equal ['clone .meta'], operations
+  assert output.include?('.github  skipped: reserved repository name'), output
 end
 
 test('sync still updates local repositories when the remote listing fails') do
