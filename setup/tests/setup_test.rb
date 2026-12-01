@@ -310,7 +310,6 @@ check('CLI installation copies Ruby directly without Bun or build tooling', :cli
   assert status.success?, error
   assert commands(env).none? { |args| args.include?('bun') }
   assert File.exist?("#{home}/.local/lib/archon/cli.rb")
-  assert !File.exist?("#{home}/.local/lib/archon/commands/projects/libs/README.md")
 end
 
 check('managed deletion rejects entries that resolve to home or outside it', :files) do |repo, home, _bin, env|

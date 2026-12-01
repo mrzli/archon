@@ -1,5 +1,4 @@
 require_relative '../../shared/command_line'
-require_relative 'libs/command'
 require_relative 'secrets/command'
 
 module Archon
@@ -24,7 +23,6 @@ module Archon
                   help_option: HELP_OPTION },
           help_words: CommandLine::HELP_FLAGS, options: [DRY_RUN],
           run: ->(options, context) { Projects.delete_repositories('delete', dry_run: options.key?('--dry-run'), root: context[:root], required_root: context[:required_root]) } },
-        Libraries::COMMAND,
         { name: 'meta', summary: 'Link meta repository root entries into owner folders',
           help: { usage: ['archon projects meta [options]'],
                   description: <<~TEXT.chomp,

@@ -29,11 +29,6 @@ module Archon
       repository_name(repository).downcase
     end
 
-    # A dot repository holds its owner's shared infrastructure, not a project.
-    def dot_repository?(repository)
-      repository.fetch(:name).start_with?('.')
-    end
-
     def reserved_repository?(repository)
       RESERVED_REPOSITORY_NAMES.any? { |name| name.casecmp?(repository.fetch(:name)) }
     end

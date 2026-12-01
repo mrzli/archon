@@ -12,9 +12,9 @@ Other files and directories under `~/projects/personal` are ignored.
 ## Dot repositories
 
 A repository whose name starts with `.`, such as `mrzli-jslib/.meta`, holds
-its owner's shared infrastructure rather than a project. `libs` leaves it out,
-because it is not a library package. Every other command treats it like any
-other repository, and the `archon workspaces` project picker lists it.
+its owner's shared infrastructure rather than a project. Every command treats
+it like any other repository, and the `archon workspaces` project picker lists
+it.
 
 No repository may use these reserved names, because tools or GitHub give them
 a meaning inside an owner folder: `.agents`, `.claude`, `.codex`, `.git`,
@@ -48,8 +48,6 @@ owner's links.
 
 - `delete`: permanently delete every managed local repository after listing
   the targets and requiring confirmation. Use `--dry-run` to inspect them.
-- `libs`: build or graph the `@mrzli-jslib/*` packages in
-  `~/projects/personal/mrzli-jslib`. See [libraries](./libs/README.md).
 - `meta`: link the entries of each `<owner>/.meta/root/` into the owner folder,
   without network access. Use it after pulling a meta repository by hand or to
   repair links. Use `--dry-run` to list the changes. See

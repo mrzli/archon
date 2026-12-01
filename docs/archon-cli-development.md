@@ -27,9 +27,8 @@ fails before CLI installation leaves the previous CLI working. Tests and contrib
 installed. The installed commands need Ruby on `PATH` and the external tools
 used by their operations. They do not depend on the source checkout.
 
-Bun remains an external tool for `archon projects libs build`, and npm for
-`archon projects refresh-list`. CLI installation and tests do not require Bun
-or npm.
+npm remains an external tool for `archon projects refresh-list`. CLI
+installation and tests do not require npm.
 
 Installation removes files under `~/.local/lib/archon` that are no longer in
 the source and preserves unrelated files in `~/.local/bin` and `~/.local/lib`.

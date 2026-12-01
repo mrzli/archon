@@ -105,13 +105,6 @@ def write_executable(path, content)
   File.chmod(0o755, path)
 end
 
-def library(fixture, name, manifest = { 'name' => "@mrzli-jslib/#{name}", 'scripts' => { 'build' => 'build-command' } }, git: true)
-  directory = File.join(fixture[:home], 'projects/personal/mrzli-jslib', name)
-  FileUtils.mkdir_p(git ? File.join(directory, '.git') : directory)
-  File.write(File.join(directory, 'package.json'), manifest.is_a?(String) ? manifest : JSON.generate(manifest))
-  directory
-end
-
 def git(directory, *arguments)
   output, error, status = Open3.capture3('git', '-C', directory, *arguments)
   assert status.success?, error

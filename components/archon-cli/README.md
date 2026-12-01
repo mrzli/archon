@@ -29,7 +29,6 @@ archon admin voice <start|stop>
 archon agents <reload|restart>
 archon drives <eject|list>
 archon projects <command> [options]
-archon projects libs <build|graph>
 archon setup
 archon workspaces herdr <kill|restart|start|stop> [options]
 archon workspaces list
@@ -50,7 +49,6 @@ arc a voice stop
 arc g reload
 arc d eject
 arc p status
-arc p libs build
 arc w vsc start
 arc w vsc stop
 arc w h start
@@ -69,7 +67,7 @@ sessions afterwards as well, use `archon agents reload`.
 Commands use these exit statuses:
 
 - `0`: the command completed successfully, including help and empty states.
-- `1`: an operational failure occurred, such as a Git, GitHub, Bun, tmux, Herdr,
+- `1`: an operational failure occurred, such as a Git, GitHub, tmux, Herdr,
   filesystem, or validation failure.
 - `2`: the command syntax, operand, or option was invalid.
 
@@ -78,6 +76,5 @@ Detailed behavior is documented with each command collection:
 - [Administration](./lib/archon/commands/admin/README.md)
 - [Agents](./lib/archon/commands/agents/README.md)
 - [Drives](./lib/archon/commands/drives/README.md)
-- [Projects](./lib/archon/commands/projects/README.md), including
-  [libraries](./lib/archon/commands/projects/libs/README.md)
+- [Projects](./lib/archon/commands/projects/README.md)
 - [Workspaces](./lib/archon/commands/workspaces/README.md)

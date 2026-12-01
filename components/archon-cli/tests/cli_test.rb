@@ -5,7 +5,7 @@ def run_cli(arguments)
   { status: status, stdout: output, stderr: error }
 end
 
-usage_cases = [%w[h extra], %w[p s], %w[l b], %w[libs graph], %w[w s], %w[wt s], [], ['unknown'], %w[help extra],
+usage_cases = [%w[h extra], %w[p s], %w[l b], %w[w s], %w[wt s], [], ['unknown'], %w[help extra],
                ['visual-studio-code'], ['vsc'], ['workspace'], ['workspaces'], ['workspaces-herdr'], ['workspaces-tmux'], ['wh'],
                %w[workspaces start], %w[workspaces stop], %w[workspaces kill],
                %w[workspaces unknown], %w[workspaces help extra], %w[agents], %w[agents unknown],
@@ -19,8 +19,6 @@ end
 usage_cases.concat([%w[projects], %w[projects unknown], %w[projects global], %w[projects help unknown],
                     %w[projects help status extra]])
 %w[delete meta prune refresh-list remote status sync].each { |command| usage_cases << ['projects', command, '--invalid'] }
-usage_cases.concat([%w[projects libs], %w[projects libs unknown], %w[projects libs status], %w[projects libs help unknown],
-                    %w[projects libs help build extra], %w[projects libs build --invalid], %w[projects libs graph extra]])
 usage_cases.each do |arguments|
   test("usage error: #{arguments.join(' ')}") do
     fixture do
@@ -34,17 +32,17 @@ end
 
 test('help, aliases, and nested command help work without external commands') do
   fixture do |fixture|
-    %w[git gh bun tmux herdr].each do |name|
+    %w[git gh tmux herdr].each do |name|
       write_executable(File.join(fixture[:bin], name), "#!/bin/sh\necho unexpected >> \"$HOME/unexpected-command\"\nexit 99\n")
     end
-    [['d', 'drives', ['--help']], ['g', 'agents', ['--help']], ['g', 'agents', %w[help reload]], ['h', 'help', []], ['p', 'projects', %w[help status]], ['p', 'projects', %w[libs help build]],
+    [['d', 'drives', ['--help']], ['g', 'agents', ['--help']], ['g', 'agents', %w[help reload]], ['h', 'help', []], ['p', 'projects', %w[help status]],
      ['w', 'workspaces', ['--help']]].each do |short, full, options|
       result = run_cli([short, *options])
       equal 0, result[:status]
       equal result, run_cli([full, *options])
       assert result[:stdout].start_with?("Usage: archon #{full} ") if full.start_with?('workspace')
     end
-    [[], ['agents'], %w[agents restart], %w[agents reload], ['projects'], %w[projects libs], ['setup'], ['workspaces']].each do |prefix|
+    [[], ['agents'], %w[agents restart], %w[agents reload], ['projects'], ['setup'], ['workspaces']].each do |prefix|
       %w[-h --help].each { |help| equal 0, run_cli([*prefix, help])[:status] }
     end
     { 'h' => 'herdr', 't' => 'tmux', 'vsc' => 'visual-studio-code' }.each do |short, full|
@@ -56,7 +54,7 @@ test('help, aliases, and nested command help work without external commands') do
       end
       equal result, run_cli(['w', short, '--help'])
     end
-    [['projects', %w[delete libs meta prune refresh-list remote status sync help]], [%w[projects libs], %w[build graph help]]].each do |prefix, commands|
+    [['projects', %w[delete meta prune refresh-list remote status sync help]]].each do |prefix, commands|
       commands.each do |command|
         result = run_cli([*prefix, 'help', command])
         equal 0, result[:status]
@@ -70,7 +68,7 @@ end
 
 test('__complete offers commands, short forms, options, and values for the word before the cursor') do
   fixture do |fixture|
-    %w[git gh bun tmux herdr systemctl lsblk].each do |name|
+    %w[git gh tmux herdr systemctl lsblk].each do |name|
       write_executable(File.join(fixture[:bin], name), "#!/bin/sh\necho unexpected >> \"$HOME/unexpected-command\"\nexit 99\n")
     end
     {
@@ -79,7 +77,6 @@ test('__complete offers commands, short forms, options, and values for the word 
       ['-'] => %w[-h --help],
       ['w', ''] => %w[herdr h list tmux t visual-studio-code vsc help],
       %w[workspaces vsc s] => %w[start stop],
-      ['p', 'libs', ''] => %w[build graph help],
       %w[p help s] => %w[secrets status sync],
       %w[a battery conservation o] => %w[off on],
       %w[p delete -] => %w[-n --dry-run -h --help],
@@ -146,8 +143,8 @@ end
 
 test('the executable preserves CLI output and exit codes for errors, help, and aliases') do
   fixture do
-    [[], ['unknown'], %w[w h start --group invalid], %w[p libs status],
-     ['--help'], %w[w t --help], %w[p libs help build], %w[p help status]].each do |arguments|
+    [[], ['unknown'], %w[w h start --group invalid],
+     ['--help'], %w[w t --help], %w[p help status]].each do |arguments|
       result = run_archon(arguments)
       equal nil, result[:signal]
       equal run_cli(arguments), result.slice(:status, :stdout, :stderr)
@@ -155,8 +152,7 @@ test('the executable preserves CLI output and exit codes for errors, help, and a
   end
 end
 
-[%w[projects status], %w[projects delete], %w[projects prune], %w[projects libs graph],
- %w[projects libs build]].each do |arguments|
+[%w[projects status], %w[projects delete], %w[projects prune]].each do |arguments|
   test("#{arguments.join(' ')} treats a missing root as empty") do
     fixture do |fixture|
       result = run_archon(arguments)
@@ -181,8 +177,7 @@ test('projects sync help has no filesystem effects and sync creates the root') d
   end
 end
 
-[[%w[projects status], [], 'Unexpected error:'],
- [%w[projects libs graph], ['mrzli-jslib'], 'Could not generate dependency graph:']].each do |arguments, relative_root, message|
+[[%w[projects status], [], 'Unexpected error:']].each do |arguments, relative_root, message|
   %w[file unreadable].each do |kind|
     test("#{arguments.join(' ')} rejects a #{kind} operation root") do
       fixture do |fixture|
