@@ -54,13 +54,11 @@ test('help, aliases, and nested command help work without external commands') do
       end
       equal result, run_cli(['w', short, '--help'])
     end
-    [['projects', %w[delete meta prune refresh-list remote status sync help]]].each do |prefix, commands|
-      commands.each do |command|
-        result = run_cli([*prefix, 'help', command])
-        equal 0, result[:status]
-        assert result[:stdout].start_with?('Usage: archon ')
-        equal result, run_cli([*prefix, command, '--help'])
-      end
+    %w[delete meta prune refresh-list remote status sync help].each do |command|
+      result = run_cli(['projects', 'help', command])
+      equal 0, result[:status]
+      assert result[:stdout].start_with?('Usage: archon ')
+      equal result, run_cli(['projects', command, '--help'])
     end
     assert !File.exist?(File.join(fixture[:home], 'unexpected-command'))
   end
@@ -177,25 +175,23 @@ test('projects sync help has no filesystem effects and sync creates the root') d
   end
 end
 
-[[%w[projects status], [], 'Unexpected error:']].each do |arguments, relative_root, message|
-  %w[file unreadable].each do |kind|
-    test("#{arguments.join(' ')} rejects a #{kind} operation root") do
-      fixture do |fixture|
-        root = File.join(fixture[:home], 'projects/personal', *relative_root)
-        FileUtils.mkdir_p(File.dirname(root))
-        if kind == 'file'
-          File.write(root, 'preserve')
-        else
-          FileUtils.mkdir_p(root)
-          File.chmod(0, root)
-        end
-        begin
-          result = run_archon(arguments)
-          equal 1, result[:status]
-          assert result[:stderr].include?(message), result[:stderr]
-        ensure
-          File.chmod(0o700, root) if kind == 'unreadable'
-        end
+%w[file unreadable].each do |kind|
+  test("projects status rejects a #{kind} operation root") do
+    fixture do |fixture|
+      root = File.join(fixture[:home], 'projects/personal')
+      FileUtils.mkdir_p(File.dirname(root))
+      if kind == 'file'
+        File.write(root, 'preserve')
+      else
+        FileUtils.mkdir_p(root)
+        File.chmod(0, root)
+      end
+      begin
+        result = run_archon(%w[projects status])
+        equal 1, result[:status]
+        assert result[:stderr].include?('Unexpected error:'), result[:stderr]
+      ensure
+        File.chmod(0o700, root) if kind == 'unreadable'
       end
     end
   end

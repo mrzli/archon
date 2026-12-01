@@ -131,9 +131,8 @@ skipped or failed. Otherwise, exit with `0`.
 
 ## Agreed design
 
-- **Commands:** nest the group under `projects` the way `secrets` is nested,
-  as a `COMMAND` entry in `projects/command.rb`. `secrets` follows the same
-  pattern.
+- **Commands:** nest the group under `projects` as a `COMMAND` entry in
+  `projects/command.rb`.
 - **Help:** add help text for the group and both commands. List `secrets` in
   the global `archon projects` help. Use the existing `HELP` structure and
   argument handling: `-h`, `--help`, `help <command>`, and exit `2` for unknown
