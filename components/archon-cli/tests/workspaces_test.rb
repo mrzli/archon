@@ -9,7 +9,7 @@ test('workspace list uses shared discovery and aliases without external commands
     equal "No projects found under ~/projects/cloned or ~/projects/personal.\n", empty[:stdout]
     assert !File.exist?(File.join(fixture[:home], 'projects'))
     paths = %w[cloned/one personal/owner/two].map { |relative| workspace_directory(fixture, relative) }
-    paths = (paths + [File.join(fixture[:home], 'projects/personal/owner')]).sort
+    paths = (paths + %w[personal personal/owner].map { |relative| File.join(fixture[:home], 'projects', relative) }).sort
     expected = paths.map { |path| path.sub(fixture[:home], '~') }.join("\n") + "\n"
     result = run_archon(%w[workspaces list])
     equal expected, result[:stdout]
@@ -39,7 +39,7 @@ test('discovery lists owner directories and their children without requiring Git
     workspace_directory(fixture, 'cloned/owner/deep/nested')
     workspace_directory(fixture, 'personal/owner/a/vendor/nested')
     workspace_directory(fixture, 'personal/empty-owner')
-    expected += %w[personal/owner personal/empty-owner].map { |relative| File.join(home, 'projects', relative) }
+    expected += %w[personal personal/owner personal/empty-owner].map { |relative| File.join(home, 'projects', relative) }
     File.write(File.join(home, 'projects/cloned/file'), '')
     File.symlink(expected.first, File.join(home, 'projects/cloned/link'))
     File.symlink(File.join(home, 'projects/personal/owner'), File.join(home, 'projects/personal/linked-owner'))
@@ -48,13 +48,25 @@ test('discovery lists owner directories and their children without requiring Git
   end
 end
 
-test('discovery lists each owner directly above its projects') do
+test('discovery lists the personal root above its owners and each owner directly above its projects') do
   fixture do |fixture|
     home = fixture[:home]
     expected = %w[cloned/a personal/a personal/a/x personal/a-b personal/a-b/y].map do |relative|
       workspace_directory(fixture, relative)
     end
+    expected.insert(1, File.join(home, 'projects/personal'))
     equal expected, Projects.discover_projects(home)
+  end
+end
+
+test('discovery lists an empty personal root but not a linked one') do
+  fixture do |fixture|
+    home = fixture[:home]
+    personal = workspace_directory(fixture, 'personal')
+    equal [personal], Projects.discover_projects(home)
+    FileUtils.rm_rf(personal)
+    File.symlink(workspace_directory(fixture, 'elsewhere'), personal)
+    equal [], Projects.discover_projects(home)
   end
 end
 
@@ -85,7 +97,7 @@ test('terminal backends share discovery and remember selections independently fr
     end
     equal %w[tmux herdr], seen.map(&:first)
     seen.each do |_, paths, previous, home|
-      equal [first, File.dirname(second), second], paths
+      equal [first, File.dirname(second, 2), File.dirname(second), second], paths
       equal({ 'projects' => [] }, previous)
       equal fixture[:home], home
     end
@@ -123,7 +135,7 @@ test('VS Code remembers its workspace and selection in its own state file') do
     picker = ->(paths, previous, home:, missing:, workspace:) {
       equal true, workspace
       equal [], missing
-      equal [File.dirname(project), project], paths
+      equal [File.dirname(project, 2), File.dirname(project), project], paths
       equal fixture[:home], home
       equal({ 'workspace' => 1, 'projects' => [] }, previous)
       { 'workspace' => 6, 'projects' => [] }

@@ -23,7 +23,7 @@ module Archon
           help: {
             usage: ['archon workspaces list [options]'],
             description: <<~TEXT.chomp
-              Lists project directories under ~/projects/cloned, ~/projects/personal, and ~/projects/personal/<owner>.
+              Lists ~/projects/personal and the project directories under ~/projects/cloned, ~/projects/personal, and ~/projects/personal/<owner>.
               No backend or running workspace session is required.
             TEXT
           },

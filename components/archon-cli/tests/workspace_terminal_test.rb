@@ -18,8 +18,9 @@ test('tmux checklist saves choices, restores defaults, ignores deleted projects,
     FileUtils.rm_rf(first)
     status, = workspace_terminal(%w[w t start], environment: { 'TMUX' => 'fixture' }) do |terminal, wait, text|
       wait.call('Choose projects')
-      assert text.include?('[x] cloned/one (missing)') && text.include?('[ ] personal/owner/two'), text
-      terminal.write(" jj \r")
+      assert text.include?('[x] cloned/one (missing)') && text.include?('[ ] personal/owner/two') &&
+             text.include?("[ ] personal\r\n"), text
+      terminal.write(" jjj \r")
       wait.call('[y/N]')
       terminal.write("y\r")
     end
@@ -67,7 +68,7 @@ test('Herdr uses the same checklist and actual terminal attachment rules') do
       status, = workspace_terminal(%w[w h start --ai claude], environment: environment) do |terminal, wait, text|
         wait.call('Choose projects')
         assert !text.include?('Choose workspace')
-        terminal.write(environment.empty? ? "j \r" : "\r")
+        terminal.write(environment.empty? ? "jj \r" : "\r")
       end
       equal 0, status
     end

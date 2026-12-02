@@ -12,7 +12,9 @@ module Archon
       cloned = File.join(home, 'projects/cloned')
       personal = File.join(home, 'projects/personal')
       owners = project_directories(personal)
-      projects = project_directories(cloned) + owners +
+      # The personal root is a project too, so one workspace can work across owners.
+      root = File.directory?(personal) && !File.symlink?(personal) ? [personal] : []
+      projects = project_directories(cloned) + root + owners +
                  owners.flat_map { |owner| project_directories(owner) }
       # Sorting by path components keeps each owner directly above its projects.
       projects.sort_by { |path| path.split(File::SEPARATOR) }
