@@ -13,7 +13,7 @@ module Archon
       personal = File.join(home, 'projects/personal')
       owners = project_directories(personal)
       # The personal root is a project too, so one workspace can work across owners.
-      root = File.directory?(personal) && !File.symlink?(personal) ? [personal] : []
+      root = real_directory?(personal) ? [personal] : []
       projects = project_directories(cloned) + root + owners +
                  owners.flat_map { |owner| project_directories(owner) }
       # Sorting by path components keeps each owner directly above its projects.
@@ -21,9 +21,9 @@ module Archon
     end
 
     def project_directories(root)
-      return [] unless File.directory?(root) && !File.symlink?(root)
+      return [] unless real_directory?(root)
       Dir.children(root).map { |name| File.join(root, name) }
-         .select { |path| File.directory?(path) && !File.symlink?(path) }
+         .select { |path| real_directory?(path) }
          .select { |path| !File.basename(path).start_with?('.') || Shared.path_exists?(File.join(path, '.git')) }
     end
 
@@ -53,6 +53,12 @@ module Archon
         file.close
         File.rename(file.path, path)
       end
+    end
+
+    private
+
+    def real_directory?(path)
+      File.directory?(path) && !File.symlink?(path)
     end
   end
 end

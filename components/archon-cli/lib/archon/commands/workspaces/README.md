@@ -11,8 +11,8 @@ project across that owner's repositories. Discovery does not search deeper,
 require Git, or follow directory symlinks. It lists a hidden directory, whose
 name starts with `.`, only when it is a Git repository, such as the dot
 repository `mrzli-jslib/.meta`. Projects are sorted alphabetically, `personal`
-directly above its owners and each owner followed by its projects. All backends share this discovery and project
-checklist.
+directly above its owners and each owner followed by its projects. All backends
+share this discovery and project checklist.
 
 Terminal backend start requires an interactive terminal. Use `j`/`k` or Up/Down
 to move, Space to toggle projects, and Enter to accept. Escape or Ctrl+C cancels
