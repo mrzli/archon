@@ -66,7 +66,7 @@ Write each handoff with a skill for writing handoffs when one is available. Save
 
 When another repository manages a file, hand off a change to that file to its repository instead of editing the file in place. `/home/mrzli/projects/personal/mrzli/archon` manages the home-directory files it copies from its `data/home/`, such as `~/.codex/AGENTS.md`.
 
-While the session takes part in an effort across repositories that runs with a skill for coordinating sessions, send the changes this section would hand off by message instead of writing handoffs, as that skill says. A participant sends them to the hub, the session that started the effort, and the hub sends them to the participant that owns the repository. Only the hub writes handoffs, for a repository without a live session. Write handoffs again once the hub announces that the effort has ended.
+When a skill you follow passes such changes on another way, such as by message to another session, do as it says instead of writing a handoff.
 
 ## Quality of recommendations and designs
 
