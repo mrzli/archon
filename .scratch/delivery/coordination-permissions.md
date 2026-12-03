@@ -8,7 +8,7 @@ Source: conflict found while applying handoff `/tmp/handoff-archon-from-personal
 - Model: fork of the main session (one sentence).
 - Footprint: `data/home/.codex/AGENTS.md`.
 - Depends on: none (the earlier coordination exception is integrated on this branch).
-- Status: in progress.
-- Commits:
-- Times: started 2026-12-03.
-- Measurements:
+- Status: integrated.
+- Commits: 5829844, 91110b6 (review fix).
+- Times: started 2026-12-03; implementer 19 s, review 31 s, fix 10 s.
+- Measurements: fork on Opus 5.5; no restarts; review (Opus): 1 major, 1 minor, fixed in 1 round as suggested; first check run passed.
