@@ -4,11 +4,11 @@ Source: handoff `/tmp/handoff-archon-from-personal-coordinate-hub-role.md` (2026
 
 ## 1. Extend the handoff exception to the hub
 
-- Decision: in `data/home/.codex/AGENTS.md`, section "Other repositories", replace the final paragraph ("While the session is a participant in an effort across repositories that another session, the hub, coordinates ...") with: "While the session takes part in an effort across repositories that runs with a skill for coordinating sessions, send the changes this section would hand off by message instead of writing handoffs, as that skill says. A participant sends them to the hub, the session that started the effort, and the hub sends them to the participant that owns the repository. A repository without a live session still gets a handoff. Write handoffs again once the hub announces that the effort has ended." The skill stays described, not named, because `data/AGENTS.md` keeps the global file free of skill names. The user reviews the wording afterward.
+- Decision: after the user's wording review, replace the coordination paragraph at the end of "Other repositories" in `data/home/.codex/AGENTS.md` with a general exception: "When a skill you follow passes on changes for another repository in another way, such as by message to another session, do as it says instead of writing a handoff." Remove the participant permissions sentence from "Git and checks", because the user's confirmation in the participant's window already counts as the user asking. No skill is named (`data/AGENTS.md`).
 - Model: fork of the main session (one paragraph).
 - Footprint: `data/home/.codex/AGENTS.md`.
 - Depends on: none.
-- Status: in progress.
-- Commits:
-- Times: started 2026-12-03.
-- Measurements:
+- Status: integrated.
+- Commits: dcb5a67, 1a5aa0e, d2db19f, 932c2c2, plus the review fix.
+- Times: started 2026-12-03; review 1 min (1 minor, 1 nit, fixed as suggested).
+- Measurements: fork on Opus 5.5 for the first wording, later wording edits in the main session after the user's review; first check run passed.
