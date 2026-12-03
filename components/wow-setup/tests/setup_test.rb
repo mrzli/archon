@@ -221,12 +221,12 @@ fixture do |home, dirs, env, run|
     end
     output, error, status = run.call(**{ 'ADDON_VERSION' => version.to_s })
     assert status.success?, error
-    assert output.include?('Installing Auctionator 354 (pinned')
+    assert output.include?('Installing Auctionator 358 (pinned')
     assert output.include?('Installing !BugGrabber v12.1.1 (pinned')
     assert output.include?('Installing ForeverLootSparkles v2.1.0 (pinned')
     assert output.include?('Installing InteractGlow 0.2.1 (pinned')
-    assert output.include?('Installing Leatrix_Maps 1.60.36 (pinned')
-    assert output.include?('Installing ItemTree v1.3.0 (pinned')
+    assert output.include?('Installing Leatrix_Maps 1.60.39 (pinned')
+    assert output.include?('Installing ItemTree v1.4.1 (pinned')
     dirs.each_value do |dir|
       auctionator = "#{dir}/Interface/AddOns/Auctionator"
       assert !Dir["#{auctionator}/*.toc"].empty?
