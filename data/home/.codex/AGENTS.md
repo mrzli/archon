@@ -66,6 +66,8 @@ Write each handoff with a skill for writing handoffs when one is available. Save
 
 When another repository manages a file, hand off a change to that file to its repository instead of editing the file in place. `/home/mrzli/projects/personal/mrzli/archon` manages the home-directory files it copies from its `data/home/`, such as `~/.codex/AGENTS.md`.
 
+While the session takes part in an effort across repositories that a hub session coordinates with a skill for coordinating sessions, report the changes this section would hand off to the hub by message instead of writing handoffs, as that skill says. Write handoffs again once the hub announces that the effort has ended.
+
 ## Quality of recommendations and designs
 
 When you recommend among options, rank them by the quality of the result, and weigh quality far above implementation effort. Recommend the better option even when it takes more effort, unless the extra effort is large compared with how much it improves the project. Improvements the user does not see directly, such as better architecture, count. Do not rank an option higher only because it takes less effort, or only because it does more, such as adding checks, settings, or abstractions the result does not need. When you recommend a lesser option, say what it gives up and which option would be better. This applies to every choice put up for the user to accept or reject, yours or a helper's, including in a review of finished work. When a clearly better alternative exists, recommend it instead of acceptance, even if that means reworking finished code.
