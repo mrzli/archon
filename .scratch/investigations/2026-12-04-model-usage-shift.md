@@ -117,3 +117,23 @@ it needs the user's decision and its own measurement.
   (backlog 90.17).
 - Whether each "design details left open" item could have been settled
   first was not judged item by item.
+
+## Reviews (follow-up, 2026-12-04)
+
+Counting only review agents (not fixers or features named "review"),
+2026-11-25 to 12-03:
+
+- 439 reviews used 614M tokens, about 15% of Opus subagent tokens. All but
+  two ran on Opus. The median review used about 590K tokens and the 90th
+  percentile 3.8M.
+- 25 reviews over 5M tokens used 32% of review tokens.
+- 114 re-reviews after a fix used 22% of review tokens.
+
+This corrects the earlier keyword split's 25% for reviews, which also
+counted fix agents.
+
+Decided by the user: size reviews to the change and drop whole-branch
+reviews of commits already reviewed one by one; re-review only fixes of
+blocking or major findings; trial Sonnet reviews of Haiku-implemented
+items, measured against an Opus review. Sonnet reviews of Sonnet items were
+rejected. These go to the skills repository's `queue-work` by handoff.
