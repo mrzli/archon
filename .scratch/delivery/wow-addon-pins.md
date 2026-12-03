@@ -10,6 +10,7 @@
   folders still match the pin's folder list. Small change: background fork.
 - Footprint: `components/wow-setup/setup.sh`, tests that assert pin values.
 - Depends on: none.
-- Status: in progress.
-- Times: started 2026-12-03.
-- Measurements: fork on session model.
+- Status: integrated.
+- Commits: 5a14091.
+- Times: started and integrated 2026-12-03; implementer about 1.5 min, review a few minutes.
+- Measurements: fork on session model; no restarts; review findings none; no fix rounds; first checks run passed.
