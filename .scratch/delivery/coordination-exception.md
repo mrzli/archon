@@ -8,7 +8,7 @@ Source: handoff `/tmp/handoff-archon-from-personal-coordination-exception.md` (2
 - Model: fork of the main session (small change, one paragraph).
 - Footprint: `data/home/.codex/AGENTS.md`.
 - Depends on: none.
-- Status: in progress.
-- Commits:
-- Times: started 2026-12-03.
-- Measurements:
+- Status: integrated.
+- Commits: 60113c7, a0d4d5f (review fix).
+- Times: started 2026-12-03; implementer 16 s, review 25 s, fix 8 s.
+- Measurements: fork on Opus 5.5; no restarts; review (Opus): 1 major, fixed in 1 round as suggested; first check run passed.
