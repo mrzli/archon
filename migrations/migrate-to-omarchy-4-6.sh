@@ -106,34 +106,52 @@ done
 
 # Removing a package leaves its files in the home directory, and a new install
 # has none of these: the settings of programs removed now or earlier, the
-# backups the Omarchy 4.0 upgrade left, and an old monitor scaling log.
+# backups the Omarchy 4.0 upgrade left, and Omarchy's audit log of scale
+# changes, which nothing reads.
 rm -rf -- \
   "$HOME/.config/imv" "$HOME/.config/nautilus" "$HOME/.config/easyeffects" \
   "$HOME/.config/qalculate" "$HOME/.config/Signal" "$HOME/.config/xournalpp" \
   "$HOME/.local/share/nautilus" "$HOME/.local/share/nautilus-python" "$HOME/.local/share/sddm" \
   "$HOME/.local/share/easyeffects" "$HOME/.local/share/qalculate" \
   "$HOME/.local/state/omarchy/monitors/scaling"
-find "$HOME/.config" "$HOME/.config/hypr" "$HOME/.local/share" "$HOME/.local/share/applications" \
-  -mindepth 1 -maxdepth 1 -name '*.omarchy-upgrade-to-quattro.*' -exec rm -rf -- {} +
+
+# The 4.0 upgrade's backups sit beside the files they saved, directly in the
+# home directory and anywhere under ~/.config and ~/.local/share. Rootless
+# Docker's data, which the user cannot fully read, is skipped, and a matched
+# directory is deleted without descending into it.
+find "$HOME" -mindepth 1 -maxdepth 1 -name '*.omarchy-upgrade-to-quattro.*' -exec rm -rf -- {} +
+for backup_root in "$HOME/.config" "$HOME/.local/share"; do
+  if [[ -d $backup_root ]]; then
+    find "$backup_root" -path "$HOME/.local/share/docker" -prune -o \
+      -name '*.omarchy-upgrade-to-quattro.*' -prune -exec rm -rf -- {} +
+  fi
+done
 
 # Once Chromium is gone, a new install's ~/.config/chromium holds only Omarchy's
-# Preferences file. The profile may still hold bookmarks or passwords that
-# Chrome lacks, so replace it only after the user confirms.
+# Preferences file and the native messaging hosts of Omarchy's browser
+# extensions. The profile may still hold bookmarks or passwords that Chrome
+# lacks, so replace the rest only after the user confirms at a terminal.
 chromium_profile=$HOME/.config/chromium
 chromium_preferences=/usr/share/omarchy/config/chromium/Default/Preferences
 chromium_extra=""
 if [[ -d $chromium_profile ]]; then
-  chromium_extra=$(find "$chromium_profile" -mindepth 1 -not -path "$chromium_profile/Default" \
-    -not -path "$chromium_profile/Default/Preferences" -print -quit)
+  chromium_extra=$(find "$chromium_profile" -mindepth 1 -path "$chromium_profile/NativeMessagingHosts" -prune -o \
+    -not -path "$chromium_profile/Default" -not -path "$chromium_profile/Default/Preferences" -print -quit)
 fi
 if [[ -n $chromium_extra ]] && ! pacman -Q chromium >/dev/null 2>&1; then
-  read -r -p 'Delete the Chromium profile? Answer y only if Chrome already has everything you need from Chromium, such as bookmarks and passwords. [y/N] ' answer || answer=""
-  if [[ $answer == [yY] ]]; then
-    rm -rf -- "$chromium_profile"
-    mkdir -p -- "$chromium_profile/Default"
-    cp -- "$chromium_preferences" "$chromium_profile/Default/Preferences"
+  if [[ ! -f $chromium_preferences ]]; then
+    printf 'The Chromium profile was kept, because Omarchy'"'"'s %s is missing.\n' "$chromium_preferences"
+  elif [[ ! -t 0 ]]; then
+    printf 'The Chromium profile was kept, because removing it needs confirmation. Run this script again from a terminal.\n'
   else
-    printf 'The Chromium profile was kept. Run this script again to be offered its removal again.\n'
+    read -r -p 'Delete the Chromium profile? Answer y only if Chrome already has everything you need from Chromium, such as bookmarks and passwords. [y/N] ' answer || answer=""
+    if [[ $answer == [yY] ]]; then
+      find "$chromium_profile" -mindepth 1 -maxdepth 1 -not -name NativeMessagingHosts -exec rm -rf -- {} +
+      mkdir -p -- "$chromium_profile/Default"
+      cp -- "$chromium_preferences" "$chromium_profile/Default/Preferences"
+    else
+      printf 'The Chromium profile was kept. Run this script again to be offered its removal again.\n'
+    fi
   fi
 fi
 
