@@ -20,7 +20,11 @@ def workspace_terminal(arguments, executable: ARCHON, environment: {})
   PTY.open do |master, slave|
     slave.winsize = [14, 100]
     pid = Process.spawn(environment, RbConfig.ruby, executable, *arguments, in: slave, out: slave, err: slave)
+    # Only the program holds the terminal, so the reader sees it end when the program exits.
+    terminal_path = slave.path
+    slave.close
     transcript = +''
+    finished = false
     lock = Mutex.new
     output = ConditionVariable.new
     reader = Thread.new do
@@ -33,17 +37,30 @@ def workspace_terminal(arguments, executable: ARCHON, environment: {})
       end
     rescue EOFError, Errno::EIO, IOError
       nil
+    ensure
+      lock.synchronize do
+        finished = true
+        output.broadcast
+      end
     end
+    snapshot = -> { lock.synchronize { transcript.dup } }
     wait = lambda do |text|
-      Timeout.timeout(10) { lock.synchronize { output.wait(lock) until transcript.include?(text) } }
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 10
+      lock.synchronize do
+        until transcript.include?(text)
+          remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          problem = finished ? 'terminal ended' : ('timed out' if remaining <= 0)
+          raise "#{problem} before #{text.inspect}:\n#{transcript}" if problem
+          output.wait(lock, remaining)
+        end
+      end
     end
     begin
-      yield master, wait, transcript
+      yield master, wait, snapshot
       _, status = Timeout.timeout(10) { Process.wait2(pid) }
-      assert slave.echo?, 'terminal echo was not restored'
-      # Closing the last slave end lets the reader take the remaining output and stop.
-      slave.close
       assert reader.join(10), 'terminal output did not end'
+      echo = File.open(terminal_path, File::RDWR | File::NOCTTY, &:echo?)
+      assert echo, 'terminal echo was not restored'
       [status.exitstatus, transcript]
     ensure
       begin
