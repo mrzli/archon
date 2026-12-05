@@ -722,6 +722,16 @@ test('start adds tabs to a group on a named workspace without an ID') do
   assert backend[:calls].include?(['hyprctl', ['dispatch', 'hl.dsp.window.move({ workspace = "archon-vsc-test", window = "address:0x1", follow = false })']])
 end
 
+test('start selects a renamed numbered workspace by its ID') do
+  backend = vsc_hyprland(group_workspaces: %w[7])
+  backend[:clients] << { 'address' => '0x7', 'class' => 'com.microsoft.VSCode', 'grouped' => %w[0x7],
+                         'workspace' => { 'address' => 'notes', 'id' => 7, 'type' => 'normal', 'name' => 'notes' },
+                         'at' => [0, 0], 'tags' => [] }
+  VSC.launch_projects(['/two'], run: backend[:run], target: { anchor: '0x7' }, track: ->(*) {}, timeout: 0)
+  equal %w[0x7 0x1], backend[:clients].last['grouped']
+  assert backend[:calls].include?(['hyprctl', ['dispatch', 'hl.dsp.window.move({ workspace = "7", window = "address:0x1", follow = false })']])
+end
+
 test('a failed launch from a named workspace without an ID focuses that workspace again') do
   calls = []
   run = lambda do |command, arguments|

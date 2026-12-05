@@ -40,8 +40,8 @@ module Archon
 
     # The name of the workspace that holds the window, or nil when the window is gone.
     # Every workspace has a name, unlike an ID: Hyprland 0.57 reports a null ID for a
-    # named workspace, and its Lua workspace object types id as integer|nil and name as
-    # string.
+    # named workspace. The wiki documents no hyprctl JSON fields; this relies on the Lua
+    # stubs it points to (hl.meta.lua, HL.Workspace), which type name as string.
     def window_workspace(run, address)
       hypr_clients(run).find { |client| client.fetch('address') == address }&.dig('workspace', 'name')
     end
@@ -131,11 +131,13 @@ module Archon
       { addresses: grouped, workspace: workspace_selector(client.fetch('workspace')) }
     end
 
-    # Selects a workspace by its name, a form Hyprland's selector documentation lists. A
-    # numbered workspace is named by its number, a special one's name already carries the
-    # special: prefix, and a named one has no ID to select it by.
+    # Selects a workspace in the forms Hyprland's selector documentation lists: a numbered
+    # workspace by its ID, which stays unambiguous even after a rename, and any other by
+    # its name, which for a special workspace already carries the special: prefix. A named
+    # workspace has no ID.
     def workspace_selector(workspace)
-      workspace.fetch('name')
+      id = workspace['id']
+      id&.positive? ? id.to_s : workspace.fetch('name')
     end
 
     # Opens each project in a new window, tags it, reports it to track, and adds it as the
