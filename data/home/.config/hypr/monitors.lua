@@ -1,3 +1,6 @@
+-- Ignore the monitor panel's saved choices, so this file alone sets every monitor.
+omarchy_monitor_panel_settings = false
+
 local monitors = {
   desktop = {
     left = "desc:Dell Inc. DELL P2720DC 81WTK9CD05ES",
