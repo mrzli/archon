@@ -4,7 +4,8 @@ set -euo pipefail
 
 # Brings a machine installed before Omarchy 4.6 to the defaults a new 4.6
 # install has. Run it manually once on each such machine; setup does not run
-# it. Every step is safe to repeat.
+# it. Every step is safe to repeat. Take a snapshot before running it, because
+# it may rebuild the boot image.
 
 # New installs open text files in Plain, and setup leaves the default editor
 # alone. Setting the default also points every text file type at the editor
@@ -46,5 +47,16 @@ fi
 # Add packages a new install has. noto-fonts-cjk-vf conflicts with
 # noto-fonts-cjk, so it comes after the drop above.
 omarchy pkg add noto-fonts-cjk-vf terminus-font fcitx5-table-extra maplemono-nf-cn-basic
+
+# Pacman kept a locally changed omarchy_hooks.conf and saved Omarchy's version
+# beside it, so the boot image still draws Plymouth instead of Omarchy's 4.6
+# boot splash. The old file's only extra, resume, now comes from
+# omarchy_resume.conf. Take Omarchy's version and rebuild every kernel's image.
+hooks_pacnew=/etc/mkinitcpio.conf.d/omarchy_hooks.conf.pacnew
+if [[ -e $hooks_pacnew ]]; then
+  sudo mv -- "$hooks_pacnew" /etc/mkinitcpio.conf.d/omarchy_hooks.conf
+  sudo omarchy-boot-rebuild
+  printf 'The boot image now uses the Omarchy boot splash. Reboot, then check the disk password prompt and the login screen.\n'
+fi
 
 printf 'Migration to Omarchy 4.6 complete.\n'
