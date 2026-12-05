@@ -158,4 +158,11 @@ if [[ -n $chromium_extra ]] && ! pacman -Q chromium >/dev/null 2>&1; then
   fi
 fi
 
-printf 'Migration to Omarchy 4.6 complete. Run arc setup next, which removes Basecamp, HEY, Spotify and Netflix again, as after a new install.\n'
+# A new 4.6 install boots with systemd-boot, but switching an existing machine
+# from Limine is interactive and ends in a trial boot, so the user runs it.
+# omarchy-boot-switch only moves the boot loader; Secure Boot stays off, as on
+# a new install.
+printf 'Migration to Omarchy 4.6 complete. Next:\n'
+printf '1. Run arc setup, which removes Basecamp, HEY, Spotify and Netflix again, as after a new install.\n'
+printf '2. Reboot and check the boot screen, the disk password prompt and the login screen.\n'
+printf '3. Switch the boot loader from Limine to systemd-boot, which a new install uses, by running omarchy-boot-switch in a terminal. It tries one boot on systemd-boot and falls back to Limine if that boot fails.\n'
