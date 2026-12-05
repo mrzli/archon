@@ -102,7 +102,9 @@ def vsc_hyprland(automatic: true, fail_group: false, launch_failure: nil, block:
   end
   clients = [{ 'address' => '0xabc', 'class' => 'com.microsoft.VSCode', 'grouped' => [], 'workspace' => place.call(3), 'at' => [0, 0], 'tags' => [] }]
   staging_id = -99
-  # Maps a workspace selector or name to the fake's internal workspace number.
+  # Maps a workspace selector or name to the fake's internal workspace number. Every
+  # named workspace maps to the staging one, so a window moved to any named workspace
+  # reports the staging name afterward.
   internal = ->(selector) { selector.match?(/\A\d+\z/) ? Integer(selector) : staging_id }
   staging_block = nil
   moves = 0
