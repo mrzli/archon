@@ -714,12 +714,12 @@ test('a group on a named workspace without an ID moves to the slot') do
 end
 
 test('start adds tabs to a group on a named workspace without an ID') do
-  backend = vsc_hyprland(group_workspaces: %w[archon-vsc-test])
+  backend = vsc_hyprland
   backend[:clients] << { 'address' => '0x7', 'class' => 'com.microsoft.VSCode', 'grouped' => %w[0x7],
                          'workspace' => NAMED_WORKSPACE.dup, 'at' => [0, 0], 'tags' => [] }
   VSC.launch_projects(['/two'], run: backend[:run], target: { anchor: '0x7' }, track: ->(*) {}, timeout: 0)
   equal %w[0x7 0x1], backend[:clients].last['grouped']
-  assert backend[:calls].include?(['hyprctl', ['dispatch', 'hl.dsp.window.move({ workspace = "archon-vsc-test", window = "address:0x1", follow = false })']])
+  assert backend[:calls].include?(['hyprctl', ['dispatch', 'hl.dsp.window.move({ workspace = "name:archon-vsc-test", window = "address:0x1", follow = false })']])
 end
 
 test('start selects a renamed numbered workspace by its ID') do
@@ -732,16 +732,19 @@ test('start selects a renamed numbered workspace by its ID') do
   assert backend[:calls].include?(['hyprctl', ['dispatch', 'hl.dsp.window.move({ workspace = "7", window = "address:0x1", follow = false })']])
 end
 
-test('a failed launch from a named workspace without an ID focuses that workspace again') do
-  calls = []
-  run = lambda do |command, arguments|
-    calls << [command, arguments]
-    output = arguments == %w[-j clients] ? '[]' : 'ok'
-    output = JSON.generate(NAMED_WORKSPACE.merge('id' => nil)) if arguments == %w[-j activeworkspace]
-    { stdout: output, stderr: '', status: 0 }
+test('a failed launch focuses a named or renamed numbered original workspace again') do
+  { NAMED_WORKSPACE.merge('id' => nil) => 'name:archon-vsc-test',
+    { 'address' => 'notes', 'id' => 4, 'type' => 'normal', 'name' => 'notes' } => '4' }.each do |active, selector|
+    calls = []
+    run = lambda do |command, arguments|
+      calls << [command, arguments]
+      output = arguments == %w[-j clients] ? '[]' : 'ok'
+      output = JSON.generate(active) if arguments == %w[-j activeworkspace]
+      { stdout: output, stderr: '', status: 0 }
+    end
+    raises(/Timed out/) { vsc_launch(['/one'], 8, run) }
+    equal ['hyprctl', ['dispatch', "hl.dsp.focus({ workspace = \"#{selector}\" })"]], calls.last
   end
-  raises(/Timed out/) { vsc_launch(['/one'], 8, run) }
-  equal ['hyprctl', ['dispatch', 'hl.dsp.focus({ workspace = "archon-vsc-test" })']], calls.last
 end
 
 test('VS Code stop forgets the saved windows it closed and keeps the selection') do

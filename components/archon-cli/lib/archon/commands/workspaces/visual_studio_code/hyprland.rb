@@ -40,8 +40,9 @@ module Archon
 
     # The name of the workspace that holds the window, or nil when the window is gone.
     # Every workspace has a name, unlike an ID: Hyprland 0.57 reports a null ID for a
-    # named workspace. The wiki documents no hyprctl JSON fields; this relies on the Lua
-    # stubs it points to (hl.meta.lua, HL.Workspace), which type name as string.
+    # named workspace. The wiki documents no hyprctl JSON fields, so this assumes the JSON
+    # mirrors the Lua workspace object in Hyprland's shipped stubs
+    # (/usr/share/hypr/stubs/hl.meta.lua, HL.Workspace), which types name as string.
     def window_workspace(run, address)
       hypr_clients(run).find { |client| client.fetch('address') == address }&.dig('workspace', 'name')
     end
@@ -131,13 +132,16 @@ module Archon
       { addresses: grouped, workspace: workspace_selector(client.fetch('workspace')) }
     end
 
-    # Selects a workspace in the forms Hyprland's selector documentation lists: a numbered
-    # workspace by its ID, which stays unambiguous even after a rename, and any other by
-    # its name, which for a special workspace already carries the special: prefix. A named
-    # workspace has no ID.
+    # Selects a workspace without the ambiguity of a bare name: a numbered workspace by its
+    # ID, even after a rename, a special workspace by its name, which already carries the
+    # special: prefix, and a named workspace, which has no ID, by name: and its name, the
+    # form the staging workspace uses.
     def workspace_selector(workspace)
       id = workspace['id']
-      id&.positive? ? id.to_s : workspace.fetch('name')
+      return id.to_s if id&.positive?
+
+      name = workspace.fetch('name')
+      name.start_with?('special:') ? name : "name:#{name}"
     end
 
     # Opens each project in a new window, tags it, reports it to track, and adds it as the
