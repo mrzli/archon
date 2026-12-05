@@ -115,6 +115,17 @@ rm -rf -- \
   "$HOME/.local/share/easyeffects" "$HOME/.local/share/qalculate" \
   "$HOME/.local/state/omarchy/monitors/scaling"
 
+# Archon used to copy the agent instructions to ~/.claude/CLAUDE.md and
+# ~/.codex/AGENTS.md. Omarchy 4.6 links each of them to ~/.agents/AGENTS.md
+# instead, and would keep a regular file there as a .bak copy. Delete only
+# regular files, so a link, which Omarchy made, stays. arc setup, which the
+# final message asks for, installs the shared file and links them.
+for instructions in "$HOME/.claude/CLAUDE.md" "$HOME/.codex/AGENTS.md"; do
+  if [[ -f $instructions && ! -L $instructions ]]; then
+    rm -f -- "$instructions"
+  fi
+done
+
 # The 4.0 upgrade's backups sit beside the files they saved, directly in the
 # home directory and anywhere under ~/.config and ~/.local/share. Unreadable
 # directories, such as rootless container storage, are skipped, because the 4.0
