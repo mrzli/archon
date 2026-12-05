@@ -38,8 +38,12 @@ module Archon
       hypr_evaluate(run, 'Omarchy workspace helper move_window', "o.workspaces.move_window(#{slot}, false)")
     end
 
-    def window_workspace_id(run, address)
-      hypr_clients(run).find { |client| client.fetch('address') == address }&.dig('workspace', 'id')
+    # The name of the workspace that holds the window, or nil when the window is gone.
+    # Every workspace has a name, unlike an ID: Hyprland 0.57 reports a null ID for a
+    # named workspace, and its Lua workspace object types id as integer|nil and name as
+    # string.
+    def window_workspace(run, address)
+      hypr_clients(run).find { |client| client.fetch('address') == address }&.dig('workspace', 'name')
     end
 
     # The first window moved settles which workspace the slot is. Hyprland moves a
@@ -50,7 +54,7 @@ module Archon
       target = nil
       errors = []
       addresses.each do |address|
-        current = window_workspace_id(run, address)
+        current = window_workspace(run, address)
         next if current.nil? || (target && current == target)
 
         # move_window takes the active window, and focusing a window also makes its
@@ -59,12 +63,12 @@ module Archon
         # then reports this window, but the other one has moved.
         hypr_dispatch(run, 'focus', window: "address:#{address}")
         move_active_window_to_slot(run, slot)
-        id = window_workspace_id(run, address)
-        unless id && id != current && (target.nil? || id == target)
-          raise "Omarchy workspace helper move_window did not move VS Code window #{address} to slot #{slot}; it is on workspace #{id.inspect}."
+        moved = window_workspace(run, address)
+        unless moved && moved != current && (target.nil? || moved == target)
+          raise "Omarchy workspace helper move_window did not move VS Code window #{address} to slot #{slot}; it is on workspace #{moved.inspect}."
         end
 
-        target = id
+        target = moved
       rescue StandardError => error
         errors << error.message
       end
@@ -127,19 +131,18 @@ module Archon
       { addresses: grouped, workspace: workspace_selector(client.fetch('workspace')) }
     end
 
-    # Selects a workspace from a client's workspace field in the forms Hyprland's selector
-    # documentation lists: a numbered workspace by its ID, and any other by its name, which
-    # for a special workspace already carries the special: prefix.
+    # Selects a workspace by its name, a form Hyprland's selector documentation lists. A
+    # numbered workspace is named by its number, a special one's name already carries the
+    # special: prefix, and a named one has no ID to select it by.
     def workspace_selector(workspace)
-      id = workspace.fetch('id')
-      id.positive? ? id.to_s : workspace.fetch('name')
+      workspace.fetch('name')
     end
 
     # Opens each project in a new window, tags it, reports it to track, and adds it as the
     # last tab of one group. target is { slot: } for a new group on that slot of the
     # focused monitor, or { anchor: } to extend the group of that window wherever it is.
     def launch_projects(projects, run:, target:, track:, timeout:)
-      original = JSON.parse(checked_process(run, 'hyprctl', %w[-j activeworkspace])).fetch('id')
+      original = workspace_selector(JSON.parse(checked_process(run, 'hyprctl', %w[-j activeworkspace])))
       group = target.key?(:anchor) ? window_group(run, target.fetch(:anchor)) : nil
       workspace = group ? group.fetch(:workspace) : "name:archon-vsc-#{Process.pid}"
       existing = group ? group.fetch(:addresses) : []
@@ -152,7 +155,7 @@ module Archon
         if first
           hypr_dispatch(run, 'focus', window: "address:#{first}")
         else
-          hypr_dispatch(run, 'focus', workspace: original.to_s)
+          hypr_dispatch(run, 'focus', workspace: original)
         end
       end
       begin

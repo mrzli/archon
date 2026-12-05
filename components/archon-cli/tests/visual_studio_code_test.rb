@@ -94,9 +94,16 @@ end
 def vsc_hyprland(automatic: true, fail_group: false, launch_failure: nil, block: 0, helpers: :working,
                  focus_elsewhere_at: nil, closes_first_at: nil, stuck: [], group_workspaces: [])
   calls = []
-  place = ->(id) { { 'id' => id, 'name' => id.negative? ? 'archon-vsc-staging' : id.to_s } }
+  # Workspaces in Hyprland 0.57's shape: a named workspace, such as the staging one,
+  # has a null ID. The fake tracks the staging workspace internally as staging_id.
+  place = lambda do |id|
+    name = id.negative? ? 'archon-vsc-staging' : id.to_s
+    { 'address' => name, 'id' => id.negative? ? nil : id, 'type' => 'normal', 'name' => name }
+  end
   clients = [{ 'address' => '0xabc', 'class' => 'com.microsoft.VSCode', 'grouped' => [], 'workspace' => place.call(3), 'at' => [0, 0], 'tags' => [] }]
   staging_id = -99
+  # Maps a workspace selector or name to the fake's internal workspace number.
+  internal = ->(selector) { selector.match?(/\A\d+\z/) ? Integer(selector) : staging_id }
   staging_block = nil
   moves = 0
   workspace, focused, count = 3, nil, 0
@@ -135,7 +142,7 @@ def vsc_hyprland(automatic: true, fail_group: false, launch_failure: nil, block:
       end
     elsif command == 'hyprctl'
       if arguments == %w[-j activeworkspace]
-        output = JSON.generate({ 'id' => workspace })
+        output = JSON.generate(place.call(workspace))
       elsif arguments == %w[-j clients]
         output = JSON.generate(clients)
       else
@@ -157,14 +164,15 @@ def vsc_hyprland(automatic: true, fail_group: false, launch_failure: nil, block:
           when 'focus'
             if fields.key?('workspace')
               staging_block ||= block if fields['workspace'].start_with?('name:')
-              workspace = fields['workspace'].start_with?('name:') ? staging_id : Integer(fields['workspace'])
+              workspace = internal.call(fields['workspace'])
             else
               address = fields.fetch('window').delete_prefix('address:')
               window = clients.find { |candidate| candidate['address'] == address }
               if window
                 focused = address
-                workspace = window['workspace']['id']
-                block = workspace.negative? ? staging_block : (workspace - 1) / 10
+                workspace = internal.call(window['workspace']['name'])
+                # A named workspace the launch did not create stays on the focused monitor.
+                block = workspace.negative? ? (staging_block || block) : (workspace - 1) / 10
               else
                 output, status = 'error: window not found', 7
               end
@@ -189,7 +197,7 @@ def vsc_hyprland(automatic: true, fail_group: false, launch_failure: nil, block:
               # New groups are assembled on the staging workspace; added tabs go to the group's own workspace.
               destination = fields.fetch('workspace')
               assert destination.start_with?('name:archon-vsc-') || group_workspaces.include?(destination), "Unexpected workspace move: #{arguments.last}"
-              move_group.call(fields.fetch('window').delete_prefix('address:'), destination.start_with?('name:') ? staging_id : Integer(destination))
+              move_group.call(fields.fetch('window').delete_prefix('address:'), internal.call(destination))
             elsif fields.key?('into_group') && !fail_group
               target = clients.find { |window| !window['grouped'].empty? }
               group = target['grouped'] + [focused]
@@ -348,7 +356,7 @@ end
 
 test('an Omarchy helper that fails or does not move the window raises without using global numbers') do
   { missing: /o\.workspaces\.move_window\(5, false\) failed \(7\): error: /,
-    silent: /did not move VS Code window 0x1 to slot 5; it is on workspace -99/ }.each do |helpers, message|
+    silent: /did not move VS Code window 0x1 to slot 5; it is on workspace "archon-vsc-staging"/ }.each do |helpers, message|
     backend = vsc_hyprland(helpers: helpers)
     raises(message) { vsc_launch(['/one'], 5, backend[:run]) }
 
@@ -364,7 +372,7 @@ test('an Omarchy helper that fails or does not move the window raises without us
   _, _, error = capture do
     raises(/could not group/) { vsc_launch(['/one', '/two'], 5, backend[:run]) }
   end
-  assert error.include?('window 0x2 to slot 5; it is on workspace 15'), error
+  assert error.include?('window 0x2 to slot 5; it is on workspace "15"'), error
 end
 
 test('windows go to the monitor that holds them when focus moved to another monitor during the launch') do
@@ -391,14 +399,14 @@ test('cleanup moves the remaining windows past a closed window and a window that
   _, _, error = capture do
     raises(/could not group/) { vsc_launch(['/one', '/two'], 5, backend[:run]) }
   end
-  equal -99, backend[:clients][1]['workspace']['id']
+  equal 'archon-vsc-staging', backend[:clients][1]['workspace']['name']
   equal 15, backend[:clients][2]['workspace']['id']
   assert error.include?('did not move VS Code window 0x1'), error
 end
 
 test('a failed window cleanup is reported without hiding the launch failure') do
   run = lambda do |_, arguments|
-    output = arguments == %w[-j clients] ? '[]' : (arguments == %w[-j activeworkspace] ? '{"id":2}' : 'ok')
+    output = arguments == %w[-j clients] ? '[]' : (arguments == %w[-j activeworkspace] ? '{"id":2,"name":"2"}' : 'ok')
     output = 'Invalid dispatcher' if arguments.last == 'hl.dsp.focus({ workspace = "2" })'
     { stdout: output, stderr: '', status: 0 }
   end
@@ -412,7 +420,7 @@ test('launch timeout and Hyprland dispatcher rejection are reported') do
   calls = []
   run = lambda do |command, arguments|
     calls << [command, arguments]
-    output = arguments == %w[-j clients] ? '[]' : (arguments == %w[-j activeworkspace] ? '{"id":2}' : 'ok')
+    output = arguments == %w[-j clients] ? '[]' : (arguments == %w[-j activeworkspace] ? '{"id":2,"name":"2"}' : 'ok')
     { stdout: output, stderr: '', status: 0 }
   end
   raises(/Timed out/) { vsc_launch(['/one'], 8, run) }
@@ -687,6 +695,41 @@ test('a failure while adding tabs leaves the windows in the group and focuses th
   raises(/failed/) { VSC.launch_projects(['/two'], run: backend[:run], target: { anchor: '0x1' }, track: ->(*) {}, timeout: 0) }
   equal ['hyprctl', ['dispatch', 'hl.dsp.focus({ workspace = "5" })']], backend[:calls].last
   assert backend[:calls].length > focus
+end
+
+# Hyprland 0.57 gives a client on a named workspace no workspace ID, and lists the
+# workspace itself with a null ID.
+NAMED_WORKSPACE = { 'address' => 'archon-vsc-test', 'type' => 'normal', 'name' => 'archon-vsc-test' }.freeze
+
+test('a group on a named workspace without an ID moves to the slot') do
+  backend = vsc_hyprland(block: 1)
+  backend[:clients] << { 'address' => '0x7', 'class' => 'com.microsoft.VSCode', 'grouped' => %w[0x7 0x8],
+                         'workspace' => NAMED_WORKSPACE.dup, 'at' => [0, 0], 'tags' => [] }
+  backend[:clients] << backend[:clients].last.merge('address' => '0x8', 'workspace' => NAMED_WORKSPACE.dup)
+  VSC.move_windows_to_slot(backend[:run], %w[0x7 0x8], 2)
+  backend[:clients].drop(1).each { |client| equal({ 'id' => 12, 'name' => '12' }, client['workspace'].slice('id', 'name')) }
+  equal 1, backend[:calls].count { |_, arguments| arguments.last == 'o.workspaces.move_window(2, false)' }
+end
+
+test('start adds tabs to a group on a named workspace without an ID') do
+  backend = vsc_hyprland(group_workspaces: %w[archon-vsc-test])
+  backend[:clients] << { 'address' => '0x7', 'class' => 'com.microsoft.VSCode', 'grouped' => %w[0x7],
+                         'workspace' => NAMED_WORKSPACE.dup, 'at' => [0, 0], 'tags' => [] }
+  VSC.launch_projects(['/two'], run: backend[:run], target: { anchor: '0x7' }, track: ->(*) {}, timeout: 0)
+  equal %w[0x7 0x1], backend[:clients].last['grouped']
+  assert backend[:calls].include?(['hyprctl', ['dispatch', 'hl.dsp.window.move({ workspace = "archon-vsc-test", window = "address:0x1", follow = false })']])
+end
+
+test('a failed launch from a named workspace without an ID focuses that workspace again') do
+  calls = []
+  run = lambda do |command, arguments|
+    calls << [command, arguments]
+    output = arguments == %w[-j clients] ? '[]' : 'ok'
+    output = JSON.generate(NAMED_WORKSPACE.merge('id' => nil)) if arguments == %w[-j activeworkspace]
+    { stdout: output, stderr: '', status: 0 }
+  end
+  raises(/Timed out/) { vsc_launch(['/one'], 8, run) }
+  equal ['hyprctl', ['dispatch', 'hl.dsp.focus({ workspace = "archon-vsc-test" })']], calls.last
 end
 
 test('VS Code stop forgets the saved windows it closed and keeps the selection') do
