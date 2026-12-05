@@ -37,9 +37,10 @@ Skip this if the computer is already online, such as over ethernet. The installe
 
 ## Run setup
 
-Sign in to the GitHub CLI:
+Install the GitHub CLI, which Omarchy 4.6 does not include by default, and sign in to it:
 
 ```bash
+omarchy pkg add github-cli
 gh auth login \
   --hostname github.com \
   --git-protocol ssh \
