@@ -66,4 +66,16 @@ if [[ -e $hooks_pacnew ]]; then
   printf 'The boot image now uses the Omarchy boot splash. Reboot, then check the disk password prompt and the login screen.\n'
 fi
 
+# A new install has no leftover .pacnew files. Take Omarchy's version of the
+# file watcher limits, which only adds a comment. The Arch packages' copies
+# would undo what a new install also configures: Omarchy's mirror, the
+# en_US.UTF-8 locale, and the wireless region. The TPM profiles hold the same
+# values in another spelling. Keep the configured files and drop the copies.
+watchers_pacnew=/etc/sysctl.d/90-omarchy-file-watchers.conf.pacnew
+if [[ -e $watchers_pacnew ]]; then
+  sudo mv -- "$watchers_pacnew" /etc/sysctl.d/90-omarchy-file-watchers.conf
+fi
+sudo rm -f -- /etc/pacman.d/mirrorlist.pacnew /etc/locale.gen.pacnew /etc/conf.d/wireless-regdom.pacnew \
+  /etc/tpm2-tss/fapi-profiles/P_ECCP384SHA384.json.pacnew /etc/tpm2-tss/fapi-profiles/P_RSA3072SHA384.json.pacnew
+
 printf 'Migration to Omarchy 4.6 complete.\n'
