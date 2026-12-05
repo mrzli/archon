@@ -13,23 +13,37 @@ def workspace_picker(paths)
   ->(*_, **_) { { 'projects' => paths } }
 end
 
+# Like a real terminal, the fixture keeps reading output, so a program that
+# fills the terminal buffer, such as an attached Herdr client, never blocks on
+# writing to it.
 def workspace_terminal(arguments, executable: ARCHON, environment: {})
   PTY.open do |master, slave|
     slave.winsize = [14, 100]
     pid = Process.spawn(environment, RbConfig.ruby, executable, *arguments, in: slave, out: slave, err: slave)
-    transcript = ''
-    wait = lambda do |text|
-      Timeout.timeout(10) do
-        until transcript.include?(text)
-          IO.select([master])
-          transcript << master.read_nonblock(16384)
+    transcript = +''
+    lock = Mutex.new
+    output = ConditionVariable.new
+    reader = Thread.new do
+      loop do
+        chunk = master.readpartial(16384)
+        lock.synchronize do
+          transcript << chunk
+          output.broadcast
         end
       end
+    rescue EOFError, Errno::EIO, IOError
+      nil
+    end
+    wait = lambda do |text|
+      Timeout.timeout(10) { lock.synchronize { output.wait(lock) until transcript.include?(text) } }
     end
     begin
       yield master, wait, transcript
       _, status = Timeout.timeout(10) { Process.wait2(pid) }
       assert slave.echo?, 'terminal echo was not restored'
+      # Closing the last slave end lets the reader take the remaining output and stop.
+      slave.close
+      assert reader.join(10), 'terminal output did not end'
       [status.exitstatus, transcript]
     ensure
       begin
@@ -38,6 +52,7 @@ def workspace_terminal(arguments, executable: ARCHON, environment: {})
       rescue Errno::ESRCH, Errno::ECHILD
         nil
       end
+      reader.kill
     end
   end
 end
