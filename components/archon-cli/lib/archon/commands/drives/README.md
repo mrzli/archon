@@ -1,7 +1,7 @@
 # Drives command
 
 List and eject removable drives, such as USB flash drives. `d` aliases
-`drives`. Udiskie mounts drives automatically when they are plugged in, so
+`drives`. Omarchy mounts drives automatically when they are plugged in, so
 there is no mount command.
 
 ## Eject
