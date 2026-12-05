@@ -74,6 +74,16 @@ when 'omarchy'
   if ARGV[0, 2] == %w[pkg add]
     (ARGV & %w[rootlesskit slirp4netns]).each { |package| FileUtils.touch("#{state}/#{package}") }
   end
+  if ARGV[0, 3] == %w[install ai cli]
+    # A fixture marker per agent: --check exits 0 only when the marker exists, as Omarchy's does.
+    agent = ARGV.last
+    marker = "#{state}/ai-cli-#{agent}"
+    if ARGV[3] == '--check'
+      exit(File.exist?(marker) ? 0 : 1)
+    else
+      FileUtils.touch(marker)
+    end
+  end
 when 'voxtype'
   case ARGV[0, 2]
   when %w[info variants]

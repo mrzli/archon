@@ -42,6 +42,27 @@ check('Ruby LSP and Claude Code plugins install once on a fresh Claude Code', :t
                       *claude.flat_map { |arguments| [%w[setsid -w claude] + arguments, ['claude', *arguments]] }]
 end
 
+check('AI CLIs install when missing and are skipped once installed', :tools) do |repo, _home, _bin, env|
+  2.times do
+    _, error, status = Open3.capture3(env, RbConfig.ruby, '-r', "#{repo}/setup/setup.rb",
+                                    '-e', 'install_ai_clis')
+    assert status.success?, error
+  end
+  calls = commands(env)
+  assert calls == [%w[omarchy install ai cli --check claude], %w[omarchy install ai cli claude],
+                   %w[omarchy install ai cli --check codex], %w[omarchy install ai cli codex],
+                   %w[omarchy install ai cli --check claude], %w[omarchy install ai cli --check codex]]
+end
+
+check('AI CLI installation skips an agent that is already installed', :tools) do |repo, _home, _bin, env|
+  FileUtils.touch("#{env.fetch('SYSTEM_FIXTURE')}/ai-cli-claude")
+  _, error, status = Open3.capture3(env, RbConfig.ruby, '-r', "#{repo}/setup/setup.rb",
+                                  '-e', 'install_ai_clis')
+  assert status.success?, error
+  assert commands(env) == [%w[omarchy install ai cli --check claude], %w[omarchy install ai cli --check codex],
+                           %w[omarchy install ai cli codex]]
+end
+
 check('web app removal skips absent apps and suppresses removal notifications', :applications) do |repo, home, _bin, env|
   launcher = "#{home}/.local/share/applications/nested/HEY.desktop"
   FileUtils.mkdir_p(File.dirname(launcher))

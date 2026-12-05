@@ -19,6 +19,7 @@ def setup
   install_development_environments
   install_mise_tools
   install_ruby_gems
+  install_ai_clis
   install_claude_plugins
   install_vscode_extensions(repo_root)
   install_home_files(repo_root, home)
@@ -158,6 +159,7 @@ def install_packages
     'img2pdf',     # Convert images to PDF
     'perf',        # Linux kernel performance profiler
     'ccache',      # Compiler cache, for C++ builds such as trading-app's
+    'github-cli',  # GitHub CLI, for signing in and the git credential helper
     # Headless GUI tests: virtual X server, single-app Wayland compositor, and output configuration
     'xorg-server-xvfb', 'cage', 'wlr-randr',
     # LaTeX-to-PDF compilation, recommended fonts, and latexmk build automation
@@ -222,6 +224,19 @@ def install_ruby_gems
     else
       log_info "Installing #{gem}"
       run 'mise', 'exec', 'ruby', '--', 'gem', 'install', gem
+    end
+  end
+end
+
+def install_ai_clis
+  log_step 'Installing AI coding CLIs'
+  # Omarchy 4.6 ships these as optional packages, so a fresh install has neither.
+  %w[claude codex].each do |agent|
+    if system('omarchy', 'install', 'ai', 'cli', '--check', agent, out: File::NULL)
+      log_info "#{agent} is already installed; skipping"
+    else
+      log_info "Installing #{agent}"
+      run 'omarchy', 'install', 'ai', 'cli', agent
     end
   end
 end
