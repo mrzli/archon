@@ -116,13 +116,14 @@ rm -rf -- \
   "$HOME/.local/state/omarchy/monitors/scaling"
 
 # The 4.0 upgrade's backups sit beside the files they saved, directly in the
-# home directory and anywhere under ~/.config and ~/.local/share. Rootless
-# Docker's data, which the user cannot fully read, is skipped, and a matched
-# directory is deleted without descending into it.
+# home directory and anywhere under ~/.config and ~/.local/share. Unreadable
+# directories, such as rootless container storage, are skipped, because the 4.0
+# upgrade could not have written a backup there. A matched directory is deleted
+# without descending into it.
 find "$HOME" -mindepth 1 -maxdepth 1 -name '*.omarchy-upgrade-to-quattro.*' -exec rm -rf -- {} +
 for backup_root in "$HOME/.config" "$HOME/.local/share"; do
   if [[ -d $backup_root ]]; then
-    find "$backup_root" -path "$HOME/.local/share/docker" -prune -o \
+    find "$backup_root" -type d ! -readable -prune -o \
       -name '*.omarchy-upgrade-to-quattro.*' -prune -exec rm -rf -- {} +
   fi
 done
@@ -139,7 +140,9 @@ if [[ -d $chromium_profile ]]; then
     -not -path "$chromium_profile/Default" -not -path "$chromium_profile/Default/Preferences" -print -quit)
 fi
 if [[ -n $chromium_extra ]] && ! pacman -Q chromium >/dev/null 2>&1; then
-  if [[ ! -f $chromium_preferences ]]; then
+  if pgrep -x chromium >/dev/null; then
+    printf 'The Chromium profile was kept, because Chromium is running. Close Chromium and run this script again.\n'
+  elif [[ ! -f $chromium_preferences ]]; then
     printf 'The Chromium profile was kept, because Omarchy'"'"'s %s is missing.\n' "$chromium_preferences"
   elif [[ ! -t 0 ]]; then
     printf 'The Chromium profile was kept, because removing it needs confirmation. Run this script again from a terminal.\n'
