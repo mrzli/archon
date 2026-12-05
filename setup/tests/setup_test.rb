@@ -154,11 +154,13 @@ check('repeat runs preserve user files and avoid duplicate configuration', :full
   assert ai_cli < calls.index { |args| args.first == 'codex' }
   # Linking needs the shared instructions file, which the home-file copy installs.
   instructions = %w[omarchy agent instructions]
-  assert calls.count(instructions) == 1
-  assert calls.index { |args| args.first == 'rsync' } < calls.index(instructions)
+  # The log holds both runs, and each links after its own home-file copy.
+  assert calls.count(instructions) == 2
+  runs = calls.slice_after(instructions).first(2)
+  assert runs.all? { |run| run.index { |args| args.first == 'rsync' } < run.index(instructions) }
 end
 
-check('agent instructions are linked for every installed agent', :tools) do |repo, _home, _bin, env|
+check('agent instructions are delegated to Omarchy on every run', :tools) do |repo, _home, _bin, env|
   2.times do
     _, error, status = run_operation(repo, env, 'link_agent_instructions')
     assert status.success?, error
