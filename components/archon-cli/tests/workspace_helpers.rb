@@ -20,9 +20,14 @@ def workspace_terminal(arguments, executable: ARCHON, environment: {})
   PTY.open do |master, slave|
     slave.winsize = [14, 100]
     pid = Process.spawn(environment, RbConfig.ruby, executable, *arguments, in: slave, out: slave, err: slave)
-    # Only the program holds the terminal, so the reader sees it end when the program exits.
-    terminal_path = slave.path
-    slave.close
+    # Once the program exits, the fixture reads the terminal's echo setting and
+    # releases its own end, so the reader sees the terminal end.
+    exited = Thread.new do
+      _, status = Process.wait2(pid)
+      echo = slave.echo?
+      slave.close
+      { status: status, echo: echo }
+    end
     transcript = +''
     finished = false
     lock = Mutex.new
@@ -57,18 +62,17 @@ def workspace_terminal(arguments, executable: ARCHON, environment: {})
     end
     begin
       yield master, wait, snapshot
-      _, status = Timeout.timeout(10) { Process.wait2(pid) }
+      assert exited.join(10), "program did not exit:\n#{snapshot.call}"
       assert reader.join(10), 'terminal output did not end'
-      echo = File.open(terminal_path, File::RDWR | File::NOCTTY, &:echo?)
-      assert echo, 'terminal echo was not restored'
-      [status.exitstatus, transcript]
+      assert exited.value[:echo], 'terminal echo was not restored'
+      [exited.value[:status].exitstatus, transcript]
     ensure
       begin
         Process.kill('KILL', pid)
-        Process.wait(pid)
-      rescue Errno::ESRCH, Errno::ECHILD
+      rescue Errno::ESRCH
         nil
       end
+      exited.join
       reader.kill
     end
   end

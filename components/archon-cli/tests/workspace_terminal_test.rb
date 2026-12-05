@@ -5,9 +5,9 @@ test('tmux checklist saves choices, restores defaults, ignores deleted projects,
     ENV['TMW_TMUX_STATE'] = File.join(fixture[:root], 'tmux')
     first = workspace_directory(fixture, 'cloned/one')
     second = workspace_directory(fixture, 'personal/owner/two')
-    status, = workspace_terminal(%w[w t start]) do |terminal, wait, screen|
+    status, = workspace_terminal(%w[w t start]) do |terminal, wait, output|
       wait.call('Choose projects')
-      assert !screen.call.include?('Choose workspace')
+      assert !output.call.include?('Choose workspace')
       terminal.write(" \r")
     end
     equal 0, status
@@ -16,9 +16,9 @@ test('tmux checklist saves choices, restores defaults, ignores deleted projects,
     name = 'one'
     equal "=#{name}\n", File.read(File.join(ENV['TMW_TMUX_STATE'], 'attachments'))
     FileUtils.rm_rf(first)
-    status, = workspace_terminal(%w[w t start], environment: { 'TMUX' => 'fixture' }) do |terminal, wait, screen|
+    status, = workspace_terminal(%w[w t start], environment: { 'TMUX' => 'fixture' }) do |terminal, wait, output|
       wait.call('Choose projects')
-      shown = screen.call
+      shown = output.call
       assert shown.include?('[x] cloned/one (missing)') && shown.include?('[ ] personal/owner/two') &&
              shown.include?("[ ] personal\r\n"), shown
       terminal.write(" jjj \r")
@@ -66,9 +66,9 @@ test('Herdr uses the same checklist and actual terminal attachment rules') do
     File.write(path, JSON.generate(running: false, workspaces: [], calls: [], next_id: 0, attachments: 0))
     ENV['HERDR_TEST_STATE'] = path
     [{}, { 'HERDR_ENV' => '1' }].each do |environment|
-      status, = workspace_terminal(%w[w h start --ai claude], environment: environment) do |terminal, wait, screen|
+      status, = workspace_terminal(%w[w h start --ai claude], environment: environment) do |terminal, wait, output|
         wait.call('Choose projects')
-        assert !screen.call.include?('Choose workspace')
+        assert !output.call.include?('Choose workspace')
         terminal.write(environment.empty? ? "jj \r" : "\r")
       end
       equal 0, status
@@ -90,9 +90,9 @@ test('an isolated installed CLI selects and starts projects through both executa
     equal 0, result[:status]
     %w[archon arc].each_with_index do |name, index|
       executable = File.join(fixture[:home], '.local/bin', name)
-      status, = workspace_terminal(%w[w t start], executable: executable) do |terminal, wait, screen|
+      status, = workspace_terminal(%w[w t start], executable: executable) do |terminal, wait, output|
         wait.call('Choose projects')
-        assert screen.call.include?('[x] cloned/plain project') unless index.zero?
+        assert output.call.include?('[x] cloned/plain project') unless index.zero?
         terminal.write(index.zero? ? " \r" : "\r")
       end
       equal 0, status
@@ -116,9 +116,9 @@ test('the start checklist marks an open project whose folder is gone as missing'
     end
     equal 0, status
     FileUtils.rm_rf(first)
-    status, = workspace_terminal(%w[w t start], environment: environment) do |terminal, wait, screen|
+    status, = workspace_terminal(%w[w t start], environment: environment) do |terminal, wait, output|
       wait.call('Choose projects')
-      shown = screen.call
+      shown = output.call
       assert shown.include?('[x] cloned/one (missing)') && shown.include?('[x] cloned/two'), shown
       terminal.write(" \r")
       wait.call('[y/N]')
