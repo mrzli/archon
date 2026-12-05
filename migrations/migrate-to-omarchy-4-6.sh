@@ -49,13 +49,20 @@ fi
 omarchy pkg add noto-fonts-cjk-vf terminus-font fcitx5-table-extra maplemono-nf-cn-basic
 
 # Pacman kept a locally changed omarchy_hooks.conf and saved Omarchy's version
-# beside it, so the boot image still draws Plymouth instead of Omarchy's 4.6
-# boot splash. The old file's only extra, resume, now comes from
-# omarchy_resume.conf. Take Omarchy's version and rebuild every kernel's image.
+# beside it. The old file pins Plymouth's hooks line, so the boot image still
+# draws Plymouth instead of Omarchy's 4.6 boot splash. resume comes from
+# omarchy_resume.conf either way. Take Omarchy's version and rebuild every
+# kernel's image. The .pacnew copy stays until the rebuild succeeds, so a rerun
+# retries a failed rebuild. This does not handle the ASUS Zenbook A16, whose
+# kernel command line also needs plymouth.enable=0 removed.
 hooks_pacnew=/etc/mkinitcpio.conf.d/omarchy_hooks.conf.pacnew
 if [[ -e $hooks_pacnew ]]; then
-  sudo mv -- "$hooks_pacnew" /etc/mkinitcpio.conf.d/omarchy_hooks.conf
-  sudo omarchy-boot-rebuild
+  sudo cp -- "$hooks_pacnew" /etc/mkinitcpio.conf.d/omarchy_hooks.conf
+  if ! sudo omarchy-boot-rebuild; then
+    printf 'A boot image was not rebuilt. Fix the error above and run this script again before rebooting.\n' >&2
+    exit 1
+  fi
+  sudo rm -f -- "$hooks_pacnew"
   printf 'The boot image now uses the Omarchy boot splash. Reboot, then check the disk password prompt and the login screen.\n'
 fi
 
