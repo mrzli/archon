@@ -322,7 +322,7 @@ end
 def link_agent_instructions
   log_step 'Linking agent instructions'
   # Without harness names, Omarchy links only the agents whose configuration directory exists, and also
-  # ~/.config/AGENTS.md. It skips targets that are already linked and keeps a differing regular file as .bak.
+  # ~/.config/AGENTS.md. It skips targets that are already linked and keeps a differing existing file as .bak.
   run 'omarchy', 'agent', 'instructions'
 end
 

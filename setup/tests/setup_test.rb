@@ -156,8 +156,9 @@ check('repeat runs preserve user files and avoid duplicate configuration', :full
   instructions = %w[omarchy agent instructions]
   # The log holds both runs, and each links after its own home-file copy.
   assert calls.count(instructions) == 2
-  runs = calls.slice_after(instructions).first(2)
-  assert runs.all? { |run| run.index { |args| args.first == 'rsync' } < run.index(instructions) }
+  home_copy = ->(args) { args.first == 'rsync' && args.any? { |a| a.start_with?('--exclude-from=') } }
+  assert calls.select { |args| home_copy.(args) || args == instructions } ==
+         [calls.find(&home_copy), instructions] * 2
 end
 
 check('agent instructions are delegated to Omarchy on every run', :tools) do |repo, _home, _bin, env|
