@@ -23,7 +23,7 @@ Boot the new computer from the USB drive and follow the installer. It asks for t
 6. Password, entered twice. It is used for the user, root, and disk encryption.
 7. Confirmation of these answers.
 8. Install disk. The installer skips this question when the computer has only one disk.
-9. Installation mode: **Full disk install**, **Free space install (alongside existing data)**, or **Choose a different disk**. The installer skips this question and uses a full disk install when the disk has no partition table or no free space. It offers the free space install only on UEFI computers.
+9. Installation mode: **Full disk install**, **Free space install (alongside existing data)**, or **Choose a different disk**. The installer skips this question and uses a full disk install when the disk has no partition table or no free space. It offers the free space install only on UEFI computers, and **Choose a different disk** only when the computer has more than one disk. When only one option remains, it skips the question and uses that option.
 10. Confirmation of the install. A full disk install overwrites everything on the disk. Every install is encrypted.
 
 The installer does not ask for a hostname. It names the computer after the username and the hardware, such as `alex-dell-xps14`. To change the name later, open the Omarchy menu and choose **Setup > Network > Hostname**.
