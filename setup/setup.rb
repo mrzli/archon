@@ -161,6 +161,7 @@ def install_packages
     'img2pdf',     # Convert images to PDF
     'perf',        # Linux kernel performance profiler
     'ccache',      # Compiler cache, for C++ builds such as trading-app's
+    'clang',       # C/C++ compiler and clangd, for the clangd-lsp Claude plugin and the VS Code clangd extension
     'github-cli',  # GitHub CLI, for signing in and the git credential helper
     # Headless GUI tests: virtual X server, single-app Wayland compositor, and output configuration
     'xorg-server-xvfb', 'cage', 'wlr-randr',
@@ -256,7 +257,7 @@ def install_claude_plugins
   end
   installed = JSON.parse(capture(*claude, 'plugin', 'list', '--json')).map { |plugin| plugin['id'] }
   [
-    'clangd-lsp', # C/C++ code intelligence; clangd comes from Omarchy's clang package
+    'clangd-lsp', # C/C++ code intelligence; clangd comes from the clang package setup installs
     'ruby-lsp'    # Ruby code intelligence; uses the ruby-lsp gem
   ].each do |name|
     plugin = "#{name}@#{marketplace}"
