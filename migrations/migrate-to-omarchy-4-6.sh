@@ -104,4 +104,37 @@ for webapp in Figma GitHub; do
   fi
 done
 
+# Removing a package leaves its files in the home directory, and a new install
+# has none of these: the settings of programs removed now or earlier, the
+# backups the Omarchy 4.0 upgrade left, and an old monitor scaling log.
+rm -rf -- \
+  "$HOME/.config/imv" "$HOME/.config/nautilus" "$HOME/.config/easyeffects" \
+  "$HOME/.config/qalculate" "$HOME/.config/Signal" "$HOME/.config/xournalpp" \
+  "$HOME/.local/share/nautilus" "$HOME/.local/share/nautilus-python" "$HOME/.local/share/sddm" \
+  "$HOME/.local/share/easyeffects" "$HOME/.local/share/qalculate" \
+  "$HOME/.local/state/omarchy/monitors/scaling"
+find "$HOME/.config" "$HOME/.config/hypr" "$HOME/.local/share" "$HOME/.local/share/applications" \
+  -mindepth 1 -maxdepth 1 -name '*.omarchy-upgrade-to-quattro.*' -exec rm -rf -- {} +
+
+# Once Chromium is gone, a new install's ~/.config/chromium holds only Omarchy's
+# Preferences file. The profile may still hold bookmarks or passwords that
+# Chrome lacks, so replace it only after the user confirms.
+chromium_profile=$HOME/.config/chromium
+chromium_preferences=/usr/share/omarchy/config/chromium/Default/Preferences
+chromium_extra=""
+if [[ -d $chromium_profile ]]; then
+  chromium_extra=$(find "$chromium_profile" -mindepth 1 -not -path "$chromium_profile/Default" \
+    -not -path "$chromium_profile/Default/Preferences" -print -quit)
+fi
+if [[ -n $chromium_extra ]] && ! pacman -Q chromium >/dev/null 2>&1; then
+  read -r -p 'Delete the Chromium profile? Answer y only if Chrome already has everything you need from Chromium, such as bookmarks and passwords. [y/N] ' answer || answer=""
+  if [[ $answer == [yY] ]]; then
+    rm -rf -- "$chromium_profile"
+    mkdir -p -- "$chromium_profile/Default"
+    cp -- "$chromium_preferences" "$chromium_profile/Default/Preferences"
+  else
+    printf 'The Chromium profile was kept. Run this script again to be offered its removal again.\n'
+  fi
+fi
+
 printf 'Migration to Omarchy 4.6 complete. Run arc setup next, which removes Basecamp, HEY, Spotify and Netflix again, as after a new install.\n'
