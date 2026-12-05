@@ -15,16 +15,18 @@ bash burn-omarchy-usb.sh
 
 Boot the new computer from the USB drive and follow the installer. It asks for these, in order:
 
-1. Language.
-2. Keyboard layout, such as `English (US)`.
-3. Timezone, such as `Europe/Berlin`.
-4. Username, such as `alex`.
-5. Password, entered twice. It is used for the user, root, and disk encryption when enabled.
-6. Hostname, such as `workstation`. Press `ENTER` on an empty field to use `omarchy`.
+1. Welcome screen: press `ENTER` to start the install. Where the USB drive offers it, `SPACE` starts Omarchy to try it out instead, without installing.
+2. Language.
+3. Keyboard layout, such as `English (US)`.
+4. Timezone, such as `Europe/Berlin`.
+5. Username, such as `alex`.
+6. Password, entered twice. It is used for the user, root, and disk encryption.
 7. Confirmation of these answers.
-8. Install disk.
+8. Install disk. The installer skips this question when the computer has only one disk.
 9. Installation mode: **Full disk install**, **Free space install (alongside existing data)**, or **Choose a different disk**. The installer skips this question and uses a full disk install when the disk has no partition table or no free space. It offers the free space install only on UEFI computers.
-10. Confirmation of the install. A full disk install overwrites everything on the disk. The install is encrypted unless you press `CTRL + C` at this question.
+10. Confirmation of the install. A full disk install overwrites everything on the disk. Every install is encrypted.
+
+The installer does not ask for a hostname. It names the computer after the username and the hardware, such as `alex-dell-xps14`. To change the name later, open the Omarchy menu and choose **Setup > Network > Hostname**.
 
 ## Connect to the internet
 
@@ -68,7 +70,7 @@ Run the setup script:
 
 ## Manual steps
 
-### Chromium
+### Google Chrome
 
 Sign in to:
 
