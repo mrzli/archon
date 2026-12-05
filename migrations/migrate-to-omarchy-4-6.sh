@@ -12,17 +12,33 @@ set -euo pipefail
 omarchy pkg add plain
 omarchy default editor plain
 
-# Remove packages a new install no longer has: Chromium (Google Chrome is the
-# browser), the Udiskie automounter, the iA Writer fonts, xsetroot, Moonlight,
-# and the CJK fonts that noto-fonts-cjk-vf replaces. Packages that are absent
-# are skipped. mpv stays because owe requires it, and plymouth stays because
-# omarchy-settings requires it.
-omarchy pkg drop chromium udiskie ttf-ia-writer xorg-xsetroot moonlight-qt noto-fonts-cjk
+# Remove packages a new install no longer has: the Udiskie automounter, the iA
+# Writer fonts, xsetroot, Moonlight, and the CJK fonts that noto-fonts-cjk-vf
+# replaces. Packages that are absent are skipped. The drop is one pacman
+# transaction: if another package requires one of them, nothing is removed and
+# the script stops, and running it again after resolving that is safe. mpv
+# stays because owe requires it, and plymouth stays because omarchy-settings
+# requires it.
+omarchy pkg drop udiskie ttf-ia-writer xorg-xsetroot moonlight-qt noto-fonts-cjk
+
+# New installs use Google Chrome instead of Chromium. Remove Chromium only once
+# Chrome is installed and Chromium is no longer the default browser.
+if pacman -Q google-chrome >/dev/null 2>&1 && [[ $(omarchy-cmd-default-browser || true) != chromium.desktop ]]; then
+  omarchy pkg drop chromium
+else
+  printf 'Chromium stays until Google Chrome is installed and set as the default browser. Run this script again after that to remove it.\n'
+fi
 
 # Omarchy switched the login screen to greetd, but SDDM keeps running until the
-# next boot, so remove it only once greetd runs.
+# next boot, so remove it only once greetd runs. Its leftover configuration,
+# which no package owns and a new install lacks, goes with it.
 if systemctl is-active --quiet greetd.service; then
   omarchy pkg drop sddm
+  sudo rm -f -- /etc/sddm.conf.d/autologin.conf /etc/sddm.conf.d/99-omarchy-login.conf \
+    /etc/sddm.conf.d/10-wayland.conf.pacnew /etc/sddm.conf.d/10-wayland.conf.pacsave
+  if [[ -d /etc/sddm.conf.d ]]; then
+    sudo rmdir --ignore-fail-on-non-empty /etc/sddm.conf.d
+  fi
 else
   printf 'SDDM stays until the machine reboots into the greetd login screen. Run this script again after rebooting to remove it.\n'
 fi
