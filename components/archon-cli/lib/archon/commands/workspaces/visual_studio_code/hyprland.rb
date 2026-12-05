@@ -132,16 +132,14 @@ module Archon
       { addresses: grouped, workspace: workspace_selector(client.fetch('workspace')) }
     end
 
-    # Selects a workspace without the ambiguity of a bare name: a numbered workspace by its
-    # ID, even after a rename, a special workspace by its name, which already carries the
-    # special: prefix, and a named workspace, which has no ID, by name: and its name, the
-    # form the staging workspace uses.
+    # Selects a workspace in the forms Hyprland's selector documentation
+    # (wiki.hypr.land/configuring/selectors, "Workspaces") lists: a numbered workspace by
+    # its ID, which stays unambiguous after a rename, and any other by its bare name, which
+    # for a special workspace already carries the special: prefix. A named workspace has
+    # no ID.
     def workspace_selector(workspace)
       id = workspace['id']
-      return id.to_s if id&.positive?
-
-      name = workspace.fetch('name')
-      name.start_with?('special:') ? name : "name:#{name}"
+      id&.positive? ? id.to_s : workspace.fetch('name')
     end
 
     # Opens each project in a new window, tags it, reports it to track, and adds it as the
@@ -150,7 +148,9 @@ module Archon
     def launch_projects(projects, run:, target:, track:, timeout:)
       original = workspace_selector(JSON.parse(checked_process(run, 'hyprctl', %w[-j activeworkspace])))
       group = target.key?(:anchor) ? window_group(run, target.fetch(:anchor)) : nil
-      workspace = group ? group.fetch(:workspace) : "name:archon-vsc-#{Process.pid}"
+      # Focusing a bare name that no workspace has yet creates a named workspace with it,
+      # as observed on Hyprland 0.57; the selector documentation does not say so.
+      workspace = group ? group.fetch(:workspace) : "archon-vsc-#{Process.pid}"
       existing = group ? group.fetch(:addresses) : []
       opened = existing.dup
       restore = lambda do

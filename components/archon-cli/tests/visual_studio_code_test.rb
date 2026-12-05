@@ -165,7 +165,7 @@ def vsc_hyprland(automatic: true, fail_group: false, launch_failure: nil, block:
           case dispatcher
           when 'focus'
             if fields.key?('workspace')
-              staging_block ||= block if fields['workspace'].start_with?('name:')
+              staging_block ||= block if fields['workspace'].match?(/\Aarchon-vsc-\d+\z/)
               workspace = internal.call(fields['workspace'])
             else
               address = fields.fetch('window').delete_prefix('address:')
@@ -198,7 +198,7 @@ def vsc_hyprland(automatic: true, fail_group: false, launch_failure: nil, block:
               equal false, fields.fetch('follow')
               # New groups are assembled on the staging workspace; added tabs go to the group's own workspace.
               destination = fields.fetch('workspace')
-              assert destination.start_with?('name:archon-vsc-') || group_workspaces.include?(destination), "Unexpected workspace move: #{arguments.last}"
+              assert destination.match?(/\Aarchon-vsc-\d+\z/) || group_workspaces.include?(destination), "Unexpected workspace move: #{arguments.last}"
               move_group.call(fields.fetch('window').delete_prefix('address:'), internal.call(destination))
             elsif fields.key?('into_group') && !fail_group
               target = clients.find { |window| !window['grouped'].empty? }
@@ -714,12 +714,12 @@ test('a group on a named workspace without an ID moves to the slot') do
 end
 
 test('start adds tabs to a group on a named workspace without an ID') do
-  backend = vsc_hyprland
+  backend = vsc_hyprland(group_workspaces: %w[archon-vsc-test])
   backend[:clients] << { 'address' => '0x7', 'class' => 'com.microsoft.VSCode', 'grouped' => %w[0x7],
                          'workspace' => NAMED_WORKSPACE.dup, 'at' => [0, 0], 'tags' => [] }
   VSC.launch_projects(['/two'], run: backend[:run], target: { anchor: '0x7' }, track: ->(*) {}, timeout: 0)
   equal %w[0x7 0x1], backend[:clients].last['grouped']
-  assert backend[:calls].include?(['hyprctl', ['dispatch', 'hl.dsp.window.move({ workspace = "name:archon-vsc-test", window = "address:0x1", follow = false })']])
+  assert backend[:calls].include?(['hyprctl', ['dispatch', 'hl.dsp.window.move({ workspace = "archon-vsc-test", window = "address:0x1", follow = false })']])
 end
 
 test('start selects a renamed numbered workspace by its ID') do
@@ -733,7 +733,7 @@ test('start selects a renamed numbered workspace by its ID') do
 end
 
 test('a failed launch focuses a named or renamed numbered original workspace again') do
-  { NAMED_WORKSPACE.merge('id' => nil) => 'name:archon-vsc-test',
+  { NAMED_WORKSPACE.merge('id' => nil) => 'archon-vsc-test',
     { 'address' => 'notes', 'id' => 4, 'type' => 'normal', 'name' => 'notes' } => '4' }.each do |active, selector|
     calls = []
     run = lambda do |command, arguments|
