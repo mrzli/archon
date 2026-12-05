@@ -146,6 +146,11 @@ check('repeat runs preserve user files and avoid duplicate configuration', :full
   assert calls.index(removal) < calls.index(installer)
   assert calls.index(installer) < calls.index { |args| args.first == 'rsync' }
   assert calls.index { |args| args.first == 'rsync' } < calls.index(%w[systemctl --user restart voxtype.service])
+  # Installing the agents must precede the steps that use them, and the home-file copy must restore the managed instructions.
+  ai_cli = calls.index { |args| args[0, 3] == %w[omarchy install ai] }
+  assert ai_cli < calls.index { |args| args.first == 'setsid' }
+  assert ai_cli < calls.index { |args| args.first == 'codex' }
+  assert ai_cli < calls.index { |args| args.first == 'rsync' }
 end
 
 check('a populated ~/Projects fails setup and keeps its contents', :none) do |repo, home, _bin, env|

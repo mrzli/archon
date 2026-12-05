@@ -19,6 +19,8 @@ def setup
   install_development_environments
   install_mise_tools
   install_ruby_gems
+  # Omarchy's installer replaces ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md with links to its shared
+  # instructions. Keep this before install_home_files, which restores Archon's managed copies.
   install_ai_clis
   install_claude_plugins
   install_vscode_extensions(repo_root)
