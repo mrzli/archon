@@ -31,13 +31,13 @@ def workspace_terminal(arguments, executable: ARCHON, environment: {})
     transcript = +''
     finished = false
     lock = Mutex.new
-    output = ConditionVariable.new
+    arrived = ConditionVariable.new
     reader = Thread.new do
       loop do
         chunk = master.readpartial(16384)
         lock.synchronize do
           transcript << chunk
-          output.broadcast
+          arrived.broadcast
         end
       end
     rescue EOFError, Errno::EIO, IOError
@@ -45,7 +45,7 @@ def workspace_terminal(arguments, executable: ARCHON, environment: {})
     ensure
       lock.synchronize do
         finished = true
-        output.broadcast
+        arrived.broadcast
       end
     end
     snapshot = -> { lock.synchronize { transcript.dup } }
@@ -56,7 +56,7 @@ def workspace_terminal(arguments, executable: ARCHON, environment: {})
           remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
           problem = finished ? 'terminal ended' : ('timed out' if remaining <= 0)
           raise "#{problem} before #{text.inspect}:\n#{transcript}" if problem
-          output.wait(lock, remaining)
+          arrived.wait(lock, remaining)
         end
       end
     end
@@ -68,7 +68,7 @@ def workspace_terminal(arguments, executable: ARCHON, environment: {})
       [exited.value[:status].exitstatus, transcript]
     ensure
       begin
-        Process.kill('KILL', pid)
+        Process.kill('KILL', pid) if exited.alive?
       rescue Errno::ESRCH
         nil
       end
