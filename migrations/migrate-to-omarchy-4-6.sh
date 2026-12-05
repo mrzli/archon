@@ -79,4 +79,9 @@ for config in /etc/sysctl.d/90-omarchy-file-watchers.conf \
 done
 sudo rm -f -- /etc/pacman.d/mirrorlist.pacnew /etc/locale.gen.pacnew /etc/conf.d/wireless-regdom.pacnew
 
-printf 'Migration to Omarchy 4.6 complete.\n'
+# Copy in the launchers a new 4.6 install has, such as Activity Monitor and
+# Herdr, replacing same-named ones with Omarchy's versions. This also brings
+# back Basecamp, HEY, Spotify and Netflix, which setup removes.
+omarchy-refresh-applications
+
+printf 'Migration to Omarchy 4.6 complete. Run arc setup next, which removes the web apps you do not use, as after a new install.\n'
