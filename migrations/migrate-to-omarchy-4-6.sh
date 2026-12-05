@@ -75,7 +75,7 @@ if [[ -e $hooks_pacnew ]]; then
     exit 1
   fi
   sudo rm -f -- "$hooks_pacnew"
-  printf 'The boot image now uses the Omarchy boot splash. Reboot, then check the disk password prompt and the login screen.\n'
+  printf 'The boot image now uses the Omarchy boot splash.\n'
 fi
 
 # A new install has no leftover .pacnew files. Take the newer versions of
@@ -164,5 +164,5 @@ fi
 # a new install.
 printf 'Migration to Omarchy 4.6 complete. Next:\n'
 printf '1. Run arc setup, which removes Basecamp, HEY, Spotify and Netflix again, as after a new install.\n'
-printf '2. Reboot and check the boot screen, the disk password prompt and the login screen.\n'
-printf '3. Switch the boot loader from Limine to systemd-boot, which a new install uses, by running omarchy-boot-switch in a terminal. It tries one boot on systemd-boot and falls back to Limine if that boot fails.\n'
+printf '2. Reboot, check the boot screen, the disk password prompt and the login screen, and run this script again if it asked you to.\n'
+printf '3. Once you are satisfied with the migrated system, switch the boot loader from Limine to systemd-boot, which a new install uses, by running omarchy-boot-switch in a terminal. Finishing the switch deletes the snapshots taken before it, including the one taken for this migration. It boots systemd-boot once on trial: if that boot fails or hangs, reset the machine to get back to Limine. The boot after that finishes the switch and removes Limine.\n'
