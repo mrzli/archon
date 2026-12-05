@@ -84,4 +84,4 @@ sudo rm -f -- /etc/pacman.d/mirrorlist.pacnew /etc/locale.gen.pacnew /etc/conf.d
 # back Basecamp, HEY, Spotify and Netflix, which setup removes.
 omarchy-refresh-applications
 
-printf 'Migration to Omarchy 4.6 complete. Run arc setup next, which removes the web apps you do not use, as after a new install.\n'
+printf 'Migration to Omarchy 4.6 complete. Run arc setup next, which removes Basecamp, HEY, Spotify and Netflix again, as after a new install.\n'
