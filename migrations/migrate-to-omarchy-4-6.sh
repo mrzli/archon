@@ -15,12 +15,17 @@ omarchy default editor plain
 
 # Remove packages a new install no longer has: the Udiskie automounter, the iA
 # Writer fonts, xsetroot, Moonlight, and the CJK fonts that noto-fonts-cjk-vf
-# replaces. Packages that are absent are skipped. The drop is one pacman
-# transaction: if another package requires one of them, nothing is removed and
-# the script stops, and running it again after resolving that is safe. mpv
-# stays because owe requires it, and plymouth stays because omarchy-settings
-# requires it.
-omarchy pkg drop udiskie ttf-ia-writer xorg-xsetroot moonlight-qt noto-fonts-cjk
+# replaces. Also remove git-delta, Alacritty and EasyEffects, which were
+# installed or tried earlier, are no longer used, and are not in a new install.
+# Packages that are absent are skipped. The drop is one pacman transaction: if
+# another package requires one of them, nothing is removed and the script
+# stops, and running it again after resolving that is safe. mpv stays because
+# owe requires it, and plymouth stays because omarchy-settings requires it.
+omarchy pkg drop udiskie ttf-ia-writer xorg-xsetroot moonlight-qt noto-fonts-cjk git-delta alacritty easyeffects
+
+# Alacritty's launcher stays in the user's applications after the package goes.
+# The launcher refresh below copies it only while Alacritty is installed.
+rm -f -- "$HOME/.local/share/applications/Alacritty.desktop"
 
 # New installs use Google Chrome instead of Chromium. Remove Chromium only once
 # Chrome is installed and Chromium is no longer the default browser.
