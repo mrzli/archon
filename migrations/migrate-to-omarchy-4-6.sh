@@ -89,4 +89,12 @@ sudo rm -f -- /etc/pacman.d/mirrorlist.pacnew /etc/locale.gen.pacnew /etc/conf.d
 # back Basecamp, HEY, Spotify and Netflix, which setup removes.
 omarchy-refresh-applications
 
+# An older Omarchy version created the Figma and GitHub web apps. Omarchy 4.6
+# no longer ships them, and they are not used.
+for webapp in Figma GitHub; do
+  if [[ -e $HOME/.local/share/applications/$webapp.desktop ]]; then
+    OMARCHY_REMOVE_NOTIFY=false omarchy webapp remove "$webapp"
+  fi
+done
+
 printf 'Migration to Omarchy 4.6 complete. Run arc setup next, which removes Basecamp, HEY, Spotify and Netflix again, as after a new install.\n'
