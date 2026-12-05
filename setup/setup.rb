@@ -19,12 +19,11 @@ def setup
   install_development_environments
   install_mise_tools
   install_ruby_gems
-  # Omarchy's installer replaces ~/.claude/CLAUDE.md and ~/.codex/AGENTS.md with links to its shared
-  # instructions. Keep this before install_home_files, which restores Archon's managed copies.
   install_ai_clis
   install_claude_plugins
   install_vscode_extensions(repo_root)
   install_home_files(repo_root, home)
+  link_agent_instructions
   configure_voice_ai
   configure_rootless_docker(home)
   install_archon_cli(repo_root, home)
@@ -318,6 +317,13 @@ def install_home_files(repo_root, home)
 
   log_step 'Installing home files'
   run 'rsync', '-a', "--exclude-from=#{repo_root}/data/home-copy-ignore.txt", "#{home_source}/", "#{home}/"
+end
+
+def link_agent_instructions
+  log_step 'Linking agent instructions'
+  # Without harness names, Omarchy links only the agents whose configuration directory exists, and skips targets
+  # that are already linked.
+  run 'omarchy', 'agent', 'instructions'
 end
 
 def install_archon_cli(repo_root, home)

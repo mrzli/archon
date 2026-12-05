@@ -148,11 +148,22 @@ check('repeat runs preserve user files and avoid duplicate configuration', :full
   assert calls.index(removal) < calls.index(installer)
   assert calls.index(installer) < calls.index { |args| args.first == 'rsync' }
   assert calls.index { |args| args.first == 'rsync' } < calls.index(%w[systemctl --user restart voxtype.service])
-  # Installing the agents must precede the steps that use them, and the home-file copy must restore the managed instructions.
+  # Installing the agents must precede the steps that use them.
   ai_cli = calls.index { |args| args[0, 3] == %w[omarchy install ai] }
   assert ai_cli < calls.index { |args| args.first == 'setsid' }
   assert ai_cli < calls.index { |args| args.first == 'codex' }
-  assert ai_cli < calls.index { |args| args.first == 'rsync' }
+  # Linking needs the shared instructions file, which the home-file copy installs.
+  instructions = %w[omarchy agent instructions]
+  assert calls.count(instructions) == 1
+  assert calls.index { |args| args.first == 'rsync' } < calls.index(instructions)
+end
+
+check('agent instructions are linked for every installed agent', :tools) do |repo, _home, _bin, env|
+  2.times do
+    _, error, status = run_operation(repo, env, 'link_agent_instructions')
+    assert status.success?, error
+  end
+  assert commands(env) == [%w[omarchy agent instructions]] * 2
 end
 
 check('a populated ~/Projects fails setup and keeps its contents', :none) do |repo, home, _bin, env|

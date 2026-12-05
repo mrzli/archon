@@ -64,7 +64,7 @@ When work in one repository calls for a concrete change in another, such as a se
 
 Write each handoff with a skill for writing handoffs when one is available. Save it in the system's temporary directory, such as `/tmp`, not in the project, and never commit it.
 
-When another repository manages a file, hand off a change to that file to its repository instead of editing the file in place. `/home/mrzli/projects/personal/mrzli/archon` manages the home-directory files it copies from its `data/home/`, such as `~/.codex/AGENTS.md`.
+When another repository manages a file, hand off a change to that file to its repository instead of editing the file in place. `/home/mrzli/projects/personal/mrzli/archon` manages the home-directory files it copies from its `data/home/`, such as `~/.agents/AGENTS.md`.
 
 When a skill you follow passes on changes for another repository in another way, such as by message to another session, do as it says instead of writing a handoff.
 
