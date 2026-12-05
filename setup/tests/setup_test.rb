@@ -68,9 +68,11 @@ check('web app removal skips absent apps and suppresses removal notifications', 
   FileUtils.mkdir_p(File.dirname(launcher))
   File.write(launcher, "[Desktop Entry]\n")
   File.write("#{File.dirname(launcher)}/Fizzy.desktop", "[Desktop Entry]\n")
+  File.write("#{home}/.local/share/applications/Netflix.desktop", "[Desktop Entry]\n")
   _, error, status = run_operation(repo, env, 'remove_unwanted_webapps(home)')
   assert status.success?, error
-  assert commands(env).select { |args| args[0, 2] == %w[omarchy webapp] } == [%w[omarchy webapp remove HEY]]
+  assert commands(env).select { |args| args[0, 2] == %w[omarchy webapp] } ==
+         [%w[omarchy webapp remove HEY], %w[omarchy webapp remove Netflix]]
   assert File.read("#{env.fetch('SYSTEM_FIXTURE')}/webapp-notify") == 'false'
 end
 
