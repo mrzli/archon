@@ -17,8 +17,9 @@ omarchy default editor plain
 # Writer fonts, xsetroot, Moonlight, and the CJK fonts that noto-fonts-cjk-vf
 # replaces. Also remove git-delta, Alacritty and EasyEffects, which were
 # installed or tried earlier, are no longer used, and are not in a new install.
-# The same goes for lazydocker and the wget, bc, dmidecode, xmlstarlet and
-# libqalculate tools, which nothing in Omarchy 4.6 calls.
+# The same goes for lazydocker, which a new install does not have, and for the
+# wget, bc, dmidecode, xmlstarlet and libqalculate tools, which nothing in
+# Omarchy 4.6 calls.
 # Packages that are absent are skipped. The drop is one pacman transaction: if
 # another package requires one of them, nothing is removed and the script
 # stops, and running it again after resolving that is safe. mpv stays because
@@ -27,9 +28,10 @@ omarchy pkg drop udiskie ttf-ia-writer xorg-xsetroot moonlight-qt noto-fonts-cjk
   lazydocker wget bc dmidecode xmlstarlet libqalculate
 
 # The Alacritty and Docker launchers stay in the user's applications after
-# their packages go. Omarchy 4.6 no longer ships the Docker one, which runs
-# lazydocker, and the launcher refresh below copies Alacritty's only while
-# Alacritty is installed.
+# their packages go. A new 4.6 install has neither lazydocker nor its Docker
+# launcher, and Omarchy binds its Docker key only while lazydocker is
+# installed. The launcher refresh below copies Alacritty's only while Alacritty
+# is installed.
 rm -f -- "$HOME/.local/share/applications/Alacritty.desktop" "$HOME/.local/share/applications/Docker.desktop"
 
 # New installs use Google Chrome instead of Chromium. Remove Chromium only once
