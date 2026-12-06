@@ -78,7 +78,7 @@ rm -rf -- "$HOME/.config/mpv" "$HOME/.cache/mpv"
 # Once it is a dependency, pacman no longer lists it as explicit, so a rerun
 # skips it.
 if pacman -Qe mpv >/dev/null 2>&1; then
-  required_by=$(pacman -Qi mpv | sed -n 's/^Required By *: *//p')
+  required_by=$(LC_ALL=C pacman -Qi mpv | sed -n 's/^Required By *: *//p')
   if [[ -n $required_by && $required_by != None ]]; then
     sudo pacman -D --asdeps mpv
   fi
