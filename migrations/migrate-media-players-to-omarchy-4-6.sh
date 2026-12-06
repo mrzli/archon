@@ -22,6 +22,10 @@ if [[ -f $mimeapps ]]; then
   trap 'rm -f -- "$filtered"' EXIT
   status=0
   awk '
+    function trim(text) {
+      gsub(/^[ \t]+|[ \t]+$/, "", text)
+      return text
+    }
     BEGIN {
       split("mpv.desktop imv.desktop omaview.desktop", names, " ")
       for (i in names) media_handler[names[i]] = 1
@@ -30,17 +34,18 @@ if [[ -f $mimeapps ]]; then
     {
       eq = index($0, "=")
       if (eq == 0) { print; next }
-      mime_type = substr($0, 1, eq - 1)
+      mime_type = trim(substr($0, 1, eq - 1))
       if (!(mime_type ~ /^(image|video|audio)\// || mime_type == "application/ogg")) { print; next }
       handler_count = split(substr($0, eq + 1), handlers, ";")
       kept = ""
       dropped = 0
       for (i = 1; i <= handler_count; i++) {
-        if (handlers[i] == "") continue
-        if (handlers[i] in media_handler) {
+        handler = trim(handlers[i])
+        if (handler == "") continue
+        if (handler in media_handler) {
           dropped = 1
         } else {
-          kept = kept handlers[i] ";"
+          kept = kept handler ";"
         }
       }
       if (!dropped) { print; next }
@@ -68,10 +73,15 @@ fi
 rm -rf -- "$HOME/.config/mpv" "$HOME/.cache/mpv"
 
 # A new install has mpv as a dependency of owe, not as a package the user chose.
-# This marks it that way in the package database only; no file changes. Once it
-# is a dependency, pacman no longer lists it as explicit, so a rerun skips it.
+# This marks it that way in the package database only; no file changes. Only
+# mpv that something still requires is marked, so it never becomes an orphan.
+# Once it is a dependency, pacman no longer lists it as explicit, so a rerun
+# skips it.
 if pacman -Qe mpv >/dev/null 2>&1; then
-  sudo pacman -D --asdeps mpv
+  required_by=$(pacman -Qi mpv | sed -n 's/^Required By *: *//p')
+  if [[ -n $required_by && $required_by != None ]]; then
+    sudo pacman -D --asdeps mpv
+  fi
 fi
 
 printf 'Media player migration to Omarchy 4.6 complete.\n'

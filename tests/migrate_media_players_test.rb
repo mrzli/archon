@@ -17,17 +17,24 @@ def assert_equal(expected, actual)
 end
 
 # A fake pacman and sudo come first on PATH, so the migration never reaches the
-# real package manager. The fake pacman keeps mpv's state in a file: "explicit"
-# means installed by the user, "dependency" means installed as a dependency,
-# and anything else means absent. It logs each change to the database.
+# real package manager. The state file holds two lines: mpv's install reason,
+# "explicit" (installed by the user), "dependency", or "absent", and its
+# "Required By" value. The fake pacman answers -Qe and -Qi from them, and logs
+# each change to the database.
 FAKE_PACMAN = <<~'BASH'.freeze
   #!/bin/bash
   dir=$(dirname -- "$0")
+  install=$(sed -n 1p -- "$dir/state")
+  required=$(sed -n 2p -- "$dir/state")
   case "$*" in
-    '-Qe mpv') [[ $(cat -- "$dir/state") == explicit ]] ;;
+    '-Qe mpv') [[ $install == explicit ]] ;;
+    '-Qi mpv')
+      [[ $install == absent ]] && exit 1
+      printf 'Name            : mpv\nRequired By     : %s\n' "$required"
+      ;;
     '-D --asdeps mpv')
       printf 'asdeps\n' >> "$dir/calls"
-      printf 'dependency\n' > "$dir/state"
+      printf 'dependency\n%s\n' "$required" > "$dir/state"
       ;;
     *) printf 'unexpected pacman arguments: %s\n' "$*" >&2; exit 99 ;;
   esac
@@ -36,12 +43,12 @@ BASH
 FAKE_SUDO = "#!/bin/bash\nexec \"$@\"\n".freeze
 
 # Creates a home directory and a bin directory holding the fake commands, with
-# mpv in the given state.
-def scenario(root, name, pacman_state)
+# mpv's install reason and Required By value as given.
+def scenario(root, name, install, required = 'None')
   base = File.join(root, name)
   bin = File.join(base, 'bin')
   FileUtils.mkdir_p(bin)
-  File.write(File.join(bin, 'state'), pacman_state)
+  File.write(File.join(bin, 'state'), "#{install}\n#{required}\n")
   File.write(File.join(bin, 'pacman'), FAKE_PACMAN)
   File.write(File.join(bin, 'sudo'), FAKE_SUDO)
   File.chmod(0o755, File.join(bin, 'pacman'), File.join(bin, 'sudo'))
@@ -68,6 +75,8 @@ MIMEAPPS_BEFORE = <<~INI.freeze
   video/mp4=mpv.desktop;vlc.desktop;
   audio/mpeg=vlc.desktop;mpv.desktop;
   audio/flac=vlc.desktop;
+  image/bmp = mpv.desktop;
+  video/ogg = vlc.desktop ; mpv.desktop ;
   application/ogg=mpv.desktop;
   application/pdf=mpv.desktop;
   text/plain=mpv.desktop;
@@ -85,6 +94,7 @@ MIMEAPPS_AFTER = <<~INI.freeze
   video/mp4=vlc.desktop;
   audio/mpeg=vlc.desktop;
   audio/flac=vlc.desktop;
+  video/ogg=vlc.desktop;
   application/pdf=mpv.desktop;
   text/plain=mpv.desktop;
   x-scheme-handler/http=firefox.desktop;
@@ -107,8 +117,9 @@ Dir.mktmpdir('archon-media-migration-') do |root|
   assert_equal('', pacman_changes(bin))
 
   # Matching handlers go, other handlers on mixed lines stay, and other lines
-  # and sections stay in order. mpv is explicit, so it becomes a dependency.
-  home, bin = scenario(root, 'home', 'explicit')
+  # and sections stay in order, with hand-edited spaces around the parts of a
+  # line matched. mpv is explicit and required by owe, so it becomes a dependency.
+  home, bin = scenario(root, 'home', 'explicit', 'owe')
   mimeapps = File.join(home, '.config/mimeapps.list')
   write_file(mimeapps, MIMEAPPS_BEFORE)
   write_file(File.join(home, '.config/mpv/mpv.conf'), "profile=gpu-hq\n")
@@ -127,6 +138,11 @@ Dir.mktmpdir('archon-media-migration-') do |root|
   assert_equal(MIMEAPPS_AFTER, File.read(mimeapps))
   assert_equal("asdeps\n", pacman_changes(bin))
 
+  # mpv that nothing requires stays explicit, so it never becomes an orphan.
+  home, bin = scenario(root, 'unrequired', 'explicit', 'None')
+  run_migration(home, bin)
+  assert_equal('', pacman_changes(bin))
+
   # A file that holds only media lines is removed, as on a new install.
   home, bin = scenario(root, 'only-media', 'absent')
   only_media = File.join(home, '.config/mimeapps.list')
@@ -143,7 +159,7 @@ Dir.mktmpdir('archon-media-migration-') do |root|
 
   # A file with no media handlers is not rewritten: its bytes and modification
   # time stay the same, even without a final newline.
-  home, bin = scenario(root, 'unchanged', 'dependency')
+  home, bin = scenario(root, 'unchanged', 'dependency', 'owe')
   unchanged = File.join(home, '.config/mimeapps.list')
   write_file(unchanged, "[Default Applications]\ntext/plain=firefox.desktop")
   old_time = Time.at(1_000_000_000)
