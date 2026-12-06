@@ -3,7 +3,8 @@ require 'open3'
 require 'tmpdir'
 
 # Runs the media player migration against temporary HOME directories, never the
-# real home, and checks the files it leaves behind.
+# real home, and checks the files it leaves behind and the package database
+# changes it asks for.
 
 MIGRATION = File.expand_path('../migrations/migrate-media-players-to-omarchy-4-6.sh', __dir__)
 
@@ -15,9 +16,47 @@ def assert_equal(expected, actual)
   assert expected == actual, "expected #{expected.inspect}, got #{actual.inspect}"
 end
 
-def run_migration(home)
-  output, status = Open3.capture2e({ 'HOME' => home, 'PATH' => '/usr/bin:/bin' }, '/bin/bash', MIGRATION)
+# A fake pacman and sudo come first on PATH, so the migration never reaches the
+# real package manager. The fake pacman keeps mpv's state in a file: "explicit"
+# means installed by the user, "dependency" means installed as a dependency,
+# and anything else means absent. It logs each change to the database.
+FAKE_PACMAN = <<~'BASH'.freeze
+  #!/bin/bash
+  dir=$(dirname -- "$0")
+  case "$*" in
+    '-Qe mpv') [[ $(cat -- "$dir/state") == explicit ]] ;;
+    '-D --asdeps mpv')
+      printf 'asdeps\n' >> "$dir/calls"
+      printf 'dependency\n' > "$dir/state"
+      ;;
+    *) printf 'unexpected pacman arguments: %s\n' "$*" >&2; exit 99 ;;
+  esac
+BASH
+
+FAKE_SUDO = "#!/bin/bash\nexec \"$@\"\n".freeze
+
+# Creates a home directory and a bin directory holding the fake commands, with
+# mpv in the given state.
+def scenario(root, name, pacman_state)
+  base = File.join(root, name)
+  bin = File.join(base, 'bin')
+  FileUtils.mkdir_p(bin)
+  File.write(File.join(bin, 'state'), pacman_state)
+  File.write(File.join(bin, 'pacman'), FAKE_PACMAN)
+  File.write(File.join(bin, 'sudo'), FAKE_SUDO)
+  File.chmod(0o755, File.join(bin, 'pacman'), File.join(bin, 'sudo'))
+  [File.join(base, 'home'), bin]
+end
+
+def run_migration(home, bin)
+  output, status = Open3.capture2e({ 'HOME' => home, 'PATH' => "#{bin}:/usr/bin:/bin" }, '/bin/bash', MIGRATION)
   assert status.success?, "migration failed: #{output}"
+end
+
+# The package database changes the fake pacman recorded, one per line.
+def pacman_changes(bin)
+  path = File.join(bin, 'calls')
+  File.exist?(path) ? File.read(path) : ''
 end
 
 MIMEAPPS_BEFORE = <<~INI.freeze
@@ -26,7 +65,7 @@ MIMEAPPS_BEFORE = <<~INI.freeze
   image/png=mpv.desktop;imv.desktop;
   image/jpeg=omaview.desktop;
   image/webp=xmpv.desktop;
-  video/mp4=mpv.desktop;
+  video/mp4=mpv.desktop;vlc.desktop;
   audio/mpeg=vlc.desktop;mpv.desktop;
   audio/flac=vlc.desktop;
   application/ogg=mpv.desktop;
@@ -43,12 +82,15 @@ MIMEAPPS_AFTER = <<~INI.freeze
   # Set by hand
   [Default Applications]
   image/webp=xmpv.desktop;
+  video/mp4=vlc.desktop;
+  audio/mpeg=vlc.desktop;
   audio/flac=vlc.desktop;
   application/pdf=mpv.desktop;
   text/plain=mpv.desktop;
   x-scheme-handler/http=firefox.desktop;
 
   [Added Associations]
+  video/webm=firefox.desktop;
 INI
 
 def write_file(path, content)
@@ -57,43 +99,59 @@ def write_file(path, content)
 end
 
 Dir.mktmpdir('archon-media-migration-') do |root|
-  # A missing mimeapps.list and missing mpv directories succeed.
-  empty_home = File.join(root, 'empty')
-  FileUtils.mkdir_p(empty_home)
-  run_migration(empty_home)
-  assert(!File.exist?(File.join(empty_home, '.config/mimeapps.list')), 'a missing file must stay missing')
+  # A missing mimeapps.list and missing mpv directories succeed, and mpv is
+  # absent, so the package database is left alone.
+  home, bin = scenario(root, 'empty', 'absent')
+  run_migration(home, bin)
+  assert(!File.exist?(File.join(home, '.config/mimeapps.list')), 'a missing file must stay missing')
+  assert_equal('', pacman_changes(bin))
 
-  # Only the matching lines go; other lines and sections stay in order.
-  home = File.join(root, 'home')
+  # Matching handlers go, other handlers on mixed lines stay, and other lines
+  # and sections stay in order. mpv is explicit, so it becomes a dependency.
+  home, bin = scenario(root, 'home', 'explicit')
   mimeapps = File.join(home, '.config/mimeapps.list')
   write_file(mimeapps, MIMEAPPS_BEFORE)
   write_file(File.join(home, '.config/mpv/mpv.conf'), "profile=gpu-hq\n")
   write_file(File.join(home, '.cache/mpv/shaders/cache.bin'), 'cache')
   write_file(File.join(home, '.config/other/keep.conf'), 'keep')
 
-  run_migration(home)
+  run_migration(home, bin)
   assert_equal(MIMEAPPS_AFTER, File.read(mimeapps))
   assert(!File.exist?(File.join(home, '.config/mpv')), '~/.config/mpv must be removed')
   assert(!File.exist?(File.join(home, '.cache/mpv')), '~/.cache/mpv must be removed')
   assert_equal('keep', File.read(File.join(home, '.config/other/keep.conf')))
+  assert_equal("asdeps\n", pacman_changes(bin))
 
-  # A second run changes nothing.
-  run_migration(home)
+  # A second run changes neither the file nor the package database.
+  run_migration(home, bin)
   assert_equal(MIMEAPPS_AFTER, File.read(mimeapps))
+  assert_equal("asdeps\n", pacman_changes(bin))
 
   # A file that holds only media lines is removed, as on a new install.
-  only_media_home = File.join(root, 'only-media')
-  only_media = File.join(only_media_home, '.config/mimeapps.list')
+  home, bin = scenario(root, 'only-media', 'absent')
+  only_media = File.join(home, '.config/mimeapps.list')
   write_file(only_media, "image/png=mpv.desktop;\nvideo/mp4=imv.desktop;\n")
-  run_migration(only_media_home)
-  assert(!File.exist?(only_media), 'a file left with no content must be removed')
+  run_migration(home, bin)
+  assert(!File.exist?(only_media), 'a file left with no lines must be removed')
 
-  # A file with no media lines is left byte for byte unchanged.
-  unchanged_home = File.join(root, 'unchanged')
-  unchanged = File.join(unchanged_home, '.config/mimeapps.list')
-  write_file(unchanged, "[Default Applications]\ntext/plain=firefox.desktop\n")
-  run_migration(unchanged_home)
-  assert_equal("[Default Applications]\ntext/plain=firefox.desktop\n", File.read(unchanged))
+  # A file that keeps only section headers stays, because its sections are kept.
+  home, bin = scenario(root, 'headers', 'absent')
+  headers = File.join(home, '.config/mimeapps.list')
+  write_file(headers, "[Default Applications]\nimage/png=mpv.desktop;\n")
+  run_migration(home, bin)
+  assert_equal("[Default Applications]\n", File.read(headers))
+
+  # A file with no media handlers is not rewritten: its bytes and modification
+  # time stay the same, even without a final newline.
+  home, bin = scenario(root, 'unchanged', 'dependency')
+  unchanged = File.join(home, '.config/mimeapps.list')
+  write_file(unchanged, "[Default Applications]\ntext/plain=firefox.desktop")
+  old_time = Time.at(1_000_000_000)
+  File.utime(old_time, old_time, unchanged)
+  run_migration(home, bin)
+  assert_equal("[Default Applications]\ntext/plain=firefox.desktop", File.read(unchanged))
+  assert_equal(old_time.to_i, File.mtime(unchanged).to_i)
+  assert_equal('', pacman_changes(bin))
 end
 
 puts 'Media player migration tests passed.'
