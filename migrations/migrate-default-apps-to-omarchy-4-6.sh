@@ -35,10 +35,18 @@ if [[ -f $mimeapps ]]; then
   filtered=$workdir/mimeapps.list
 
   : > "$desktop_ids"
+  found_dirs=0
   for dir in "$data_home" "${data_dirs[@]}"; do
     [[ -n $dir && -d $dir/applications ]] || continue
+    found_dirs=$((found_dirs + 1))
     find -L "$dir/applications" -name '*.desktop' -printf '%P\n' | sed 's|/|-|g' >> "$desktop_ids"
   done
+  # With no applications directory at all, every handler would look missing, so
+  # the script stops before it changes anything.
+  if (( found_dirs == 0 )); then
+    printf 'No applications directory exists under XDG_DATA_HOME or XDG_DATA_DIRS; %s was not changed.\n' "$mimeapps" >&2
+    exit 1
+  fi
 
   status=0
   awk -v desktop_ids="$desktop_ids" '
@@ -80,10 +88,11 @@ if [[ -f $mimeapps ]]; then
   if (( status == 0 )); then
     if [[ -s $filtered ]]; then
       cat -- "$filtered" > "$mimeapps"
+      printf 'Removed stale handlers from %s.\n' "$mimeapps"
     else
       rm -f -- "$mimeapps"
+      printf 'Removed %s, which has no handlers left.\n' "$mimeapps"
     fi
-    printf 'Removed stale handlers from %s.\n' "$mimeapps"
   elif (( status != 1 )); then
     printf 'Could not read %s.\n' "$mimeapps" >&2
     exit "$status"

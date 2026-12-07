@@ -183,6 +183,7 @@ Dir.mktmpdir('archon-default-apps-migration-') do |root|
 
   # A file that holds only media lines is removed, as on a new install.
   home, bin = scenario(root, 'only-media', 'absent')
+  FileUtils.mkdir_p(File.join(home, '.local/share/applications'))
   only_media = File.join(home, '.config/mimeapps.list')
   write_file(only_media, "image/png=mpv.desktop;\nvideo/mp4=imv.desktop;\n")
   run_migration(home, bin)
@@ -190,6 +191,7 @@ Dir.mktmpdir('archon-default-apps-migration-') do |root|
 
   # A file that keeps only section headers stays, because its sections are kept.
   home, bin = scenario(root, 'headers', 'absent')
+  FileUtils.mkdir_p(File.join(home, '.local/share/applications'))
   headers = File.join(home, '.config/mimeapps.list')
   write_file(headers, "[Default Applications]\nimage/png=mpv.desktop;\n")
   run_migration(home, bin)
@@ -206,6 +208,19 @@ Dir.mktmpdir('archon-default-apps-migration-') do |root|
   run_migration(home, bin)
   assert_equal("[Default Applications]\ntext/plain=firefox.desktop", File.read(unchanged))
   assert_equal(old_time.to_i, File.mtime(unchanged).to_i)
+  assert_equal('', pacman_changes(bin))
+
+  # With no applications directory in any searched location, every handler would
+  # look missing, so the migration stops before it changes anything, mpv included.
+  home, bin = scenario(root, 'no-apps-dirs', 'explicit', 'owe')
+  no_apps = File.join(home, '.config/mimeapps.list')
+  write_file(no_apps, "[Default Applications]\ntext/plain=firefox.desktop\n")
+  output, status = Open3.capture2e({ 'HOME' => home, 'PATH' => "#{bin}:/usr/bin:/bin",
+                                     'XDG_DATA_HOME' => File.join(home, '.local/share'),
+                                     'XDG_DATA_DIRS' => File.join(home, 'missing-share') },
+                                   '/bin/bash', MIGRATION)
+  assert !status.success?, "no applications directory must fail: #{output}"
+  assert_equal("[Default Applications]\ntext/plain=firefox.desktop\n", File.read(no_apps))
   assert_equal('', pacman_changes(bin))
 
   # When an applications directory cannot be read, the migration stops before it
