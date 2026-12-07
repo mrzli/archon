@@ -207,6 +207,31 @@ Dir.mktmpdir('archon-default-apps-migration-') do |root|
   assert_equal("[Default Applications]\ntext/plain=firefox.desktop", File.read(unchanged))
   assert_equal(old_time.to_i, File.mtime(unchanged).to_i)
   assert_equal('', pacman_changes(bin))
+
+  # When an applications directory cannot be read, the migration stops before it
+  # changes mimeapps.list, so no handler is removed on a guess. Root reads any
+  # directory, so the check is skipped there.
+  if Process.uid == 0
+    puts 'Skipped the unreadable directory check: it needs a user other than root.'
+  else
+    home, bin = scenario(root, 'unreadable', 'absent')
+    unreadable = File.join(home, '.config/mimeapps.list')
+    write_file(unreadable, "[Default Applications]\ntext/plain=firefox.desktop\n")
+    desktop_file(home, '.local/share', 'firefox.desktop')
+    locked = File.join(home, '.local/share/applications/locked')
+    desktop_file(home, '.local/share', 'locked/app.desktop')
+    File.chmod(0o000, locked)
+    begin
+      output, status = Open3.capture2e({ 'HOME' => home, 'PATH' => "#{bin}:/usr/bin:/bin",
+                                         'XDG_DATA_HOME' => File.join(home, '.local/share'),
+                                         'XDG_DATA_DIRS' => File.join(home, 'missing-share') },
+                                       '/bin/bash', MIGRATION)
+      assert !status.success?, "an unreadable applications directory must fail: #{output}"
+      assert_equal("[Default Applications]\ntext/plain=firefox.desktop\n", File.read(unreadable))
+    ensure
+      File.chmod(0o755, locked)
+    end
+  end
 end
 
 puts 'Default apps migration tests passed.'
