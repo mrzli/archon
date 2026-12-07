@@ -160,6 +160,7 @@ def install_packages
     'img2pdf',     # Convert images to PDF
     'perf',        # Linux kernel performance profiler
     'ccache',      # Compiler cache, for C++ builds such as trading-app's
+    'nlohmann-json', # JSON library for C++, for trading-app's builds
     'clang',       # C/C++ compiler and clangd, for the clangd-lsp Claude plugin and the VS Code clangd extension
     'github-cli',  # GitHub CLI, for signing in and the git credential helper
     # Headless GUI tests: virtual X server, single-app Wayland compositor, and output configuration
