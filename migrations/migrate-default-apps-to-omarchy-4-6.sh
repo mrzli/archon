@@ -3,51 +3,55 @@
 set -euo pipefail
 
 # Brings a machine's default applications to the state a new Omarchy 4.6 install
-# has. Omarchy 4.6 opens images, video, and music in Omaview through its system
-# defaults, so the user's ~/.config/mimeapps.list needs no mpv, imv, or Omaview
-# handlers. It also drops every handler whose desktop file is no longer installed,
-# such as an uninstalled app or a web app that setup removed. Run it manually
-# once on each machine that has them; setup does not run it. Every step is safe
-# to repeat. mpv stays installed, because owe, Omarchy's wallpaper engine,
-# requires it.
+# has. Run it manually once on each machine; setup does not run it. Run it from a
+# terminal in your normal desktop session, because it reads that session's
+# XDG_DATA_DIRS, which includes directories such as the ones Flatpak adds. Every
+# step is safe to repeat. mpv stays installed, because owe, Omarchy's wallpaper
+# engine, requires it.
 
 mimeapps=$HOME/.config/mimeapps.list
 data_home=${XDG_DATA_HOME:-$HOME/.local/share}
 IFS=: read -r -a data_dirs <<< "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 
-# Remove handlers from every line of mimeapps.list, in any section. A handler is
-# removed when it is an mpv, imv, or Omaview media handler on an image, video, or
-# audio type or on application/ogg, or when no desktop file for it exists in the
-# applications directories of $XDG_DATA_HOME and $XDG_DATA_DIRS. A desktop file
-# ID replaces each '/' in its path with '-', so the IDs are collected that way,
-# and a-b.desktop also matches applications/a/b.desktop. A line keeps its other
-# handlers and is dropped only when none is left. Comments, section headers, and
-# lines without an '=' stay as they are. The IDs come from find, which fails when
-# a directory cannot be read; the script then stops before it changes the file,
-# so no handler is removed on a guess. awk exits 0 when it changed a line and 1
-# when it changed none, so the file is rewritten only when something changes. A
-# file left with no lines at all is removed, as on a new install. A file that
+# Collect the desktop file IDs from the applications directories. The XDG Base
+# Directory spec says a relative path is invalid and must be ignored, so only
+# absolute directories count. A desktop file ID replaces each '/' in its path
+# with '-', so a-b.desktop also matches applications/a/b.desktop. find fails when
+# a directory cannot be read, and the script then stops before it changes
+# anything, so no handler is removed on a guess.
+workdir=$(mktemp -d)
+trap 'rm -rf -- "$workdir"' EXIT
+desktop_ids=$workdir/desktop-ids
+filtered=$workdir/mimeapps.list
+
+: > "$desktop_ids"
+found_dirs=0
+for dir in "$data_home" "${data_dirs[@]}"; do
+  [[ $dir == /* && -d $dir/applications ]] || continue
+  found_dirs=$((found_dirs + 1))
+  find -L "$dir/applications" -name '*.desktop' -printf '%P\n' | sed 's|/|-|g' >> "$desktop_ids"
+done
+
+# With no applications directory at all, every handler would look missing, so
+# the script stops before it changes anything, including the mpv steps below.
+if (( found_dirs == 0 )); then
+  printf 'No applications directory exists under XDG_DATA_HOME or XDG_DATA_DIRS; nothing was changed.\n' >&2
+  exit 1
+fi
+
+# Remove handlers from every line of mimeapps.list, in any section. Omarchy 4.6
+# opens images, video, and music in Omaview through its system defaults, so a
+# handler is removed when it is an mpv, imv, or Omaview media handler on an image,
+# video, or audio type or on application/ogg. A handler is also removed when no
+# desktop file for it was collected, such as an uninstalled app or a web app that
+# setup removed.
+# A line keeps its other handlers and is dropped only when none is left.
+# Comments, section headers, and lines without an '=' stay as they are. A file
+# left with no lines at all is removed, as on a new install, and a file that
 # keeps only section headers stays.
 if [[ -f $mimeapps ]]; then
-  workdir=$(mktemp -d)
-  trap 'rm -rf -- "$workdir"' EXIT
-  desktop_ids=$workdir/desktop-ids
-  filtered=$workdir/mimeapps.list
-
-  : > "$desktop_ids"
-  found_dirs=0
-  for dir in "$data_home" "${data_dirs[@]}"; do
-    [[ -n $dir && -d $dir/applications ]] || continue
-    found_dirs=$((found_dirs + 1))
-    find -L "$dir/applications" -name '*.desktop' -printf '%P\n' | sed 's|/|-|g' >> "$desktop_ids"
-  done
-  # With no applications directory at all, every handler would look missing, so
-  # the script stops before it changes anything.
-  if (( found_dirs == 0 )); then
-    printf 'No applications directory exists under XDG_DATA_HOME or XDG_DATA_DIRS; %s was not changed.\n' "$mimeapps" >&2
-    exit 1
-  fi
-
+  # awk exits 0 when it changed a line and 1 when it changed none, so the file is
+  # rewritten only when something changes.
   status=0
   awk -v desktop_ids="$desktop_ids" '
     function trim(text) {

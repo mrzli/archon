@@ -4,9 +4,11 @@ require 'tmpdir'
 
 # Runs the default apps migration against temporary HOME and XDG directories,
 # never the real home or the system's applications, and checks the files it
-# leaves behind and the package database changes it asks for.
+# leaves behind, its messages, and the package database changes it asks for.
 
 MIGRATION = File.expand_path('../migrations/migrate-default-apps-to-omarchy-4-6.sh', __dir__)
+COMPLETE = "Default apps migration to Omarchy 4.6 complete.\n".freeze
+NO_APPS_DIR = "No applications directory exists under XDG_DATA_HOME or XDG_DATA_DIRS; nothing was changed.\n".freeze
 
 def assert(condition, message = 'assertion failed')
   raise message unless condition
@@ -55,18 +57,25 @@ def scenario(root, name, install, required = 'None')
   [File.join(base, 'home'), bin]
 end
 
-# The XDG directories live under the temporary home: XDG_DATA_HOME is
-# home/.local/share, and XDG_DATA_DIRS lists home/usr-share and a directory that
-# does not exist. extra_env overrides them, and a nil value unsets a variable.
-def run_migration(home, bin, extra_env = {})
+# Runs the migration and returns [output, status]. The XDG directories live under
+# the temporary home: XDG_DATA_HOME is home/.local/share, and XDG_DATA_DIRS lists
+# home/usr-share and a directory that does not exist. extra_env overrides them,
+# and a nil value unsets a variable.
+def migrate(home, bin, extra_env = {})
   env = {
     'HOME' => home,
+    'LC_ALL' => 'C', # find's error messages are compared exactly
     'PATH' => "#{bin}:/usr/bin:/bin",
     'XDG_DATA_HOME' => File.join(home, '.local/share'),
     'XDG_DATA_DIRS' => "#{File.join(home, 'usr-share')}:#{File.join(home, 'missing-share')}"
   }.merge(extra_env)
-  output, status = Open3.capture2e(env, '/bin/bash', MIGRATION)
+  Open3.capture2e(env, '/bin/bash', MIGRATION, chdir: home)
+end
+
+def run_migration(home, bin, extra_env = {})
+  output, status = migrate(home, bin, extra_env)
   assert status.success?, "migration failed: #{output}"
+  output
 end
 
 # The package database changes the fake pacman recorded, one per line.
@@ -135,6 +144,7 @@ Dir.mktmpdir('archon-default-apps-migration-') do |root|
   # A missing mimeapps.list and missing mpv directories succeed, and mpv is
   # absent, so the package database is left alone.
   home, bin = scenario(root, 'empty', 'absent')
+  FileUtils.mkdir_p(File.join(home, '.local/share/applications'))
   run_migration(home, bin)
   assert(!File.exist?(File.join(home, '.config/mimeapps.list')), 'a missing file must stay missing')
   assert_equal('', pacman_changes(bin))
@@ -143,7 +153,8 @@ Dir.mktmpdir('archon-default-apps-migration-') do |root|
   # including the one whose ID sits in a subdirectory. Installed handlers stay,
   # including mpv outside the media lines. Other handlers on mixed lines stay,
   # and comments, other lines, and sections stay in order. mpv is explicit and
-  # required by owe, so it becomes a dependency.
+  # required by owe, so it becomes a dependency. The file is kept, so its message
+  # is the stale-handler one.
   home, bin = scenario(root, 'home', 'explicit', 'owe')
   mimeapps = File.join(home, '.config/mimeapps.list')
   write_file(mimeapps, MIMEAPPS_BEFORE)
@@ -156,7 +167,8 @@ Dir.mktmpdir('archon-default-apps-migration-') do |root|
   write_file(File.join(home, '.cache/mpv/shaders/cache.bin'), 'cache')
   write_file(File.join(home, '.config/other/keep.conf'), 'keep')
 
-  run_migration(home, bin)
+  output = run_migration(home, bin)
+  assert_equal("Removed stale handlers from #{mimeapps}.\n#{COMPLETE}", output)
   assert_equal(MIMEAPPS_AFTER, File.read(mimeapps))
   assert(!File.exist?(File.join(home, '.config/mpv')), '~/.config/mpv must be removed')
   assert(!File.exist?(File.join(home, '.cache/mpv')), '~/.cache/mpv must be removed')
@@ -170,8 +182,23 @@ Dir.mktmpdir('archon-default-apps-migration-') do |root|
 
   # mpv that nothing requires stays explicit, so it never becomes an orphan.
   home, bin = scenario(root, 'unrequired', 'explicit', 'None')
+  FileUtils.mkdir_p(File.join(home, '.local/share/applications'))
   run_migration(home, bin)
   assert_equal('', pacman_changes(bin))
+
+  # Relative directories are ignored, as the XDG Base Directory spec says. Both
+  # relative directories exist under the working directory, so the test fails if
+  # either one is read. vlc.desktop is found only in them, so its handler goes,
+  # while firefox.desktop in the absolute directory stays.
+  home, bin = scenario(root, 'relative-paths', 'absent')
+  relative = File.join(home, '.config/mimeapps.list')
+  write_file(relative, "[Default Applications]\nx-scheme-handler/http=vlc.desktop;firefox.desktop;\n")
+  desktop_file(home, 'rel-home', 'vlc.desktop')
+  desktop_file(home, 'rel-share', 'vlc.desktop')
+  desktop_file(home, 'usr-share', 'firefox.desktop')
+  output, status = migrate(home, bin, 'XDG_DATA_HOME' => 'rel-home', 'XDG_DATA_DIRS' => "rel-share:#{File.join(home, 'usr-share')}")
+  assert status.success?, "migration failed: #{output}"
+  assert_equal("[Default Applications]\nx-scheme-handler/http=firefox.desktop;\n", File.read(relative))
 
   # Without XDG_DATA_HOME, the desktop files are looked up in ~/.local/share.
   home, bin = scenario(root, 'default-data-home', 'absent')
@@ -181,13 +208,15 @@ Dir.mktmpdir('archon-default-apps-migration-') do |root|
   run_migration(home, bin, 'XDG_DATA_HOME' => nil)
   assert_equal("[Default Applications]\nx-scheme-handler/http=firefox.desktop;\n", File.read(default_home))
 
-  # A file that holds only media lines is removed, as on a new install.
+  # A file that holds only media lines is removed, as on a new install, and its
+  # message says so.
   home, bin = scenario(root, 'only-media', 'absent')
   FileUtils.mkdir_p(File.join(home, '.local/share/applications'))
   only_media = File.join(home, '.config/mimeapps.list')
   write_file(only_media, "image/png=mpv.desktop;\nvideo/mp4=imv.desktop;\n")
-  run_migration(home, bin)
+  output = run_migration(home, bin)
   assert(!File.exist?(only_media), 'a file left with no lines must be removed')
+  assert_equal("Removed #{only_media}, which has no handlers left.\n#{COMPLETE}", output)
 
   # A file that keeps only section headers stays, because its sections are kept.
   home, bin = scenario(root, 'headers', 'absent')
@@ -211,16 +240,26 @@ Dir.mktmpdir('archon-default-apps-migration-') do |root|
   assert_equal('', pacman_changes(bin))
 
   # With no applications directory in any searched location, every handler would
-  # look missing, so the migration stops before it changes anything, mpv included.
+  # look missing, so the migration stops before it changes anything, the mpv
+  # configuration and the package database included.
   home, bin = scenario(root, 'no-apps-dirs', 'explicit', 'owe')
   no_apps = File.join(home, '.config/mimeapps.list')
   write_file(no_apps, "[Default Applications]\ntext/plain=firefox.desktop\n")
-  output, status = Open3.capture2e({ 'HOME' => home, 'PATH' => "#{bin}:/usr/bin:/bin",
-                                     'XDG_DATA_HOME' => File.join(home, '.local/share'),
-                                     'XDG_DATA_DIRS' => File.join(home, 'missing-share') },
-                                   '/bin/bash', MIGRATION)
+  write_file(File.join(home, '.config/mpv/mpv.conf'), "profile=gpu-hq\n")
+  output, status = migrate(home, bin, 'XDG_DATA_DIRS' => File.join(home, 'missing-share'))
   assert !status.success?, "no applications directory must fail: #{output}"
+  assert_equal(NO_APPS_DIR, output)
   assert_equal("[Default Applications]\ntext/plain=firefox.desktop\n", File.read(no_apps))
+  assert(File.exist?(File.join(home, '.config/mpv/mpv.conf')), 'the mpv configuration must survive a stop')
+  assert_equal('', pacman_changes(bin))
+
+  # The same stop happens when there is no mimeapps.list at all.
+  home, bin = scenario(root, 'no-apps-no-mimeapps', 'explicit', 'owe')
+  write_file(File.join(home, '.config/mpv/mpv.conf'), "profile=gpu-hq\n")
+  output, status = migrate(home, bin, 'XDG_DATA_DIRS' => File.join(home, 'missing-share'))
+  assert !status.success?, "no applications directory must fail: #{output}"
+  assert_equal(NO_APPS_DIR, output)
+  assert(File.exist?(File.join(home, '.config/mpv/mpv.conf')), 'the mpv configuration must survive a stop')
   assert_equal('', pacman_changes(bin))
 
   # When an applications directory cannot be read, the migration stops before it
@@ -237,11 +276,9 @@ Dir.mktmpdir('archon-default-apps-migration-') do |root|
     desktop_file(home, '.local/share', 'locked/app.desktop')
     File.chmod(0o000, locked)
     begin
-      output, status = Open3.capture2e({ 'HOME' => home, 'PATH' => "#{bin}:/usr/bin:/bin",
-                                         'XDG_DATA_HOME' => File.join(home, '.local/share'),
-                                         'XDG_DATA_DIRS' => File.join(home, 'missing-share') },
-                                       '/bin/bash', MIGRATION)
+      output, status = migrate(home, bin, 'XDG_DATA_DIRS' => File.join(home, 'missing-share'))
       assert !status.success?, "an unreadable applications directory must fail: #{output}"
+      assert_equal("find: '#{locked}': Permission denied\n", output)
       assert_equal("[Default Applications]\ntext/plain=firefox.desktop\n", File.read(unreadable))
     ensure
       File.chmod(0o755, locked)
