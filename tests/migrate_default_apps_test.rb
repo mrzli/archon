@@ -6,7 +6,7 @@ require 'tmpdir'
 # real home, and checks the files it leaves behind and the package database
 # changes it asks for.
 
-MIGRATION = File.expand_path('../migrations/migrate-media-players-to-omarchy-4-6.sh', __dir__)
+MIGRATION = File.expand_path('../migrations/migrate-default-apps-to-omarchy-4-6.sh', __dir__)
 
 def assert(condition, message = 'assertion failed')
   raise message unless condition
