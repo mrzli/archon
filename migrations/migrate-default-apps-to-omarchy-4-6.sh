@@ -2,26 +2,46 @@
 
 set -euo pipefail
 
-# Brings a machine's media players to the state a new Omarchy 4.6 install has.
-# Omarchy 4.6 opens images, video, and music in Omaview through its system
+# Brings a machine's default applications to the state a new Omarchy 4.6 install
+# has. Omarchy 4.6 opens images, video, and music in Omaview through its system
 # defaults, so the user's ~/.config/mimeapps.list needs no mpv, imv, or Omaview
-# handlers. Run it manually once on each machine that has them; setup does not
-# run it. Every step is safe to repeat. mpv stays installed, because owe,
-# Omarchy's wallpaper engine, requires it.
+# handlers. It also drops every handler whose desktop file is no longer installed,
+# such as an uninstalled app or a web app that setup removed. Run it manually
+# once on each machine that has them; setup does not run it. Every step is safe
+# to repeat. mpv stays installed, because owe, Omarchy's wallpaper engine,
+# requires it.
 
 mimeapps=$HOME/.config/mimeapps.list
+data_home=${XDG_DATA_HOME:-$HOME/.local/share}
+IFS=: read -r -a data_dirs <<< "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 
-# Remove the mpv, imv, and Omaview handlers from the media lines: an image,
-# video, or audio type, or application/ogg. A line keeps its other handlers and
-# is dropped only when none is left. Other lines and sections stay as they are.
-# awk exits 0 when it changed a line and 1 when it changed none, so the file is
-# rewritten only when something changes. A file left with no lines at all is
-# removed, as on a new install. A file that keeps only section headers stays.
+# Remove handlers from every line of mimeapps.list, in any section. A handler is
+# removed when it is an mpv, imv, or Omaview media handler on an image, video, or
+# audio type or on application/ogg, or when no desktop file for it exists in the
+# applications directories of $XDG_DATA_HOME and $XDG_DATA_DIRS. A desktop file
+# ID replaces each '/' in its path with '-', so the IDs are collected that way,
+# and a-b.desktop also matches applications/a/b.desktop. A line keeps its other
+# handlers and is dropped only when none is left. Comments, section headers, and
+# lines without an '=' stay as they are. The IDs come from find, which fails when
+# a directory cannot be read; the script then stops before it changes the file,
+# so no handler is removed on a guess. awk exits 0 when it changed a line and 1
+# when it changed none, so the file is rewritten only when something changes. A
+# file left with no lines at all is removed, as on a new install. A file that
+# keeps only section headers stays.
 if [[ -f $mimeapps ]]; then
-  filtered=$(mktemp)
-  trap 'rm -f -- "$filtered"' EXIT
+  workdir=$(mktemp -d)
+  trap 'rm -rf -- "$workdir"' EXIT
+  desktop_ids=$workdir/desktop-ids
+  filtered=$workdir/mimeapps.list
+
+  : > "$desktop_ids"
+  for dir in "$data_home" "${data_dirs[@]}"; do
+    [[ -n $dir && -d $dir/applications ]] || continue
+    find -L "$dir/applications" -name '*.desktop' -printf '%P\n' | sed 's|/|-|g' >> "$desktop_ids"
+  done
+
   status=0
-  awk '
+  awk -v desktop_ids="$desktop_ids" '
     function trim(text) {
       gsub(/^[ \t]+|[ \t]+$/, "", text)
       return text
@@ -29,20 +49,22 @@ if [[ -f $mimeapps ]]; then
     BEGIN {
       split("mpv.desktop imv.desktop omaview.desktop", names, " ")
       for (i in names) media_handler[names[i]] = 1
+      while ((getline installed_id < desktop_ids) > 0) installed[installed_id] = 1
+      close(desktop_ids)
       changed = 0
     }
     {
       eq = index($0, "=")
-      if (eq == 0) { print; next }
+      if (eq == 0 || $0 ~ /^[ \t]*(#|\[)/) { print; next }
       mime_type = trim(substr($0, 1, eq - 1))
-      if (!(mime_type ~ /^(image|video|audio)\// || mime_type == "application/ogg")) { print; next }
+      is_media = mime_type ~ /^(image|video|audio)\// || mime_type == "application/ogg"
       handler_count = split(substr($0, eq + 1), handlers, ";")
       kept = ""
       dropped = 0
       for (i = 1; i <= handler_count; i++) {
         handler = trim(handlers[i])
         if (handler == "") continue
-        if (handler in media_handler) {
+        if ((is_media && handler in media_handler) || !(handler in installed)) {
           dropped = 1
         } else {
           kept = kept handler ";"
@@ -61,7 +83,7 @@ if [[ -f $mimeapps ]]; then
     else
       rm -f -- "$mimeapps"
     fi
-    printf 'Removed the mpv, imv, and Omaview handlers from %s.\n' "$mimeapps"
+    printf 'Removed stale handlers from %s.\n' "$mimeapps"
   elif (( status != 1 )); then
     printf 'Could not read %s.\n' "$mimeapps" >&2
     exit "$status"
@@ -84,4 +106,4 @@ if pacman -Qe mpv >/dev/null 2>&1; then
   fi
 fi
 
-printf 'Media player migration to Omarchy 4.6 complete.\n'
+printf 'Default apps migration to Omarchy 4.6 complete.\n'

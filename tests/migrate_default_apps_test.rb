@@ -2,9 +2,9 @@ require 'fileutils'
 require 'open3'
 require 'tmpdir'
 
-# Runs the media player migration against temporary HOME directories, never the
-# real home, and checks the files it leaves behind and the package database
-# changes it asks for.
+# Runs the default apps migration against temporary HOME and XDG directories,
+# never the real home or the system's applications, and checks the files it
+# leaves behind and the package database changes it asks for.
 
 MIGRATION = File.expand_path('../migrations/migrate-default-apps-to-omarchy-4-6.sh', __dir__)
 
@@ -55,8 +55,17 @@ def scenario(root, name, install, required = 'None')
   [File.join(base, 'home'), bin]
 end
 
-def run_migration(home, bin)
-  output, status = Open3.capture2e({ 'HOME' => home, 'PATH' => "#{bin}:/usr/bin:/bin" }, '/bin/bash', MIGRATION)
+# The XDG directories live under the temporary home: XDG_DATA_HOME is
+# home/.local/share, and XDG_DATA_DIRS lists home/usr-share and a directory that
+# does not exist. extra_env overrides them, and a nil value unsets a variable.
+def run_migration(home, bin, extra_env = {})
+  env = {
+    'HOME' => home,
+    'PATH' => "#{bin}:/usr/bin:/bin",
+    'XDG_DATA_HOME' => File.join(home, '.local/share'),
+    'XDG_DATA_DIRS' => "#{File.join(home, 'usr-share')}:#{File.join(home, 'missing-share')}"
+  }.merge(extra_env)
+  output, status = Open3.capture2e(env, '/bin/bash', MIGRATION)
   assert status.success?, "migration failed: #{output}"
 end
 
@@ -66,8 +75,20 @@ def pacman_changes(bin)
   File.exist?(path) ? File.read(path) : ''
 end
 
+def write_file(path, content)
+  FileUtils.mkdir_p(File.dirname(path))
+  File.write(path, content)
+end
+
+# Installs a desktop file, given its path under the applications directory of
+# a data directory under home, such as '.local/share' and 'kde/kate.desktop'.
+def desktop_file(home, data_dir, relative)
+  write_file(File.join(home, data_dir, 'applications', relative), "[Desktop Entry]\nName=Test\n")
+end
+
 MIMEAPPS_BEFORE = <<~INI.freeze
   # Set by hand
+  # old=Gone.desktop
   [Default Applications]
   image/png=mpv.desktop;imv.desktop;
   image/jpeg=omaview.desktop;
@@ -81,6 +102,10 @@ MIMEAPPS_BEFORE = <<~INI.freeze
   application/pdf=mpv.desktop;
   text/plain=mpv.desktop;
   x-scheme-handler/http=firefox.desktop;
+  x-scheme-handler/postman=Postman.desktop;
+  x-scheme-handler/mailto=HEY.desktop;firefox.desktop;
+  text/markdown=kde-kate.desktop;
+  text/csv=kde-gone.desktop;
 
   [Added Associations]
   image/gif=imv.desktop;
@@ -89,6 +114,7 @@ INI
 
 MIMEAPPS_AFTER = <<~INI.freeze
   # Set by hand
+  # old=Gone.desktop
   [Default Applications]
   image/webp=xmpv.desktop;
   video/mp4=vlc.desktop;
@@ -98,17 +124,14 @@ MIMEAPPS_AFTER = <<~INI.freeze
   application/pdf=mpv.desktop;
   text/plain=mpv.desktop;
   x-scheme-handler/http=firefox.desktop;
+  x-scheme-handler/mailto=firefox.desktop;
+  text/markdown=kde-kate.desktop;
 
   [Added Associations]
   video/webm=firefox.desktop;
 INI
 
-def write_file(path, content)
-  FileUtils.mkdir_p(File.dirname(path))
-  File.write(path, content)
-end
-
-Dir.mktmpdir('archon-media-migration-') do |root|
+Dir.mktmpdir('archon-default-apps-migration-') do |root|
   # A missing mimeapps.list and missing mpv directories succeed, and mpv is
   # absent, so the package database is left alone.
   home, bin = scenario(root, 'empty', 'absent')
@@ -116,12 +139,19 @@ Dir.mktmpdir('archon-media-migration-') do |root|
   assert(!File.exist?(File.join(home, '.config/mimeapps.list')), 'a missing file must stay missing')
   assert_equal('', pacman_changes(bin))
 
-  # Matching handlers go, other handlers on mixed lines stay, and other lines
-  # and sections stay in order, with hand-edited spaces around the parts of a
-  # line matched. mpv is explicit and required by owe, so it becomes a dependency.
+  # Media handlers go, and so do handlers with no desktop file, in every section,
+  # including the one whose ID sits in a subdirectory. Installed handlers stay,
+  # including mpv outside the media lines. Other handlers on mixed lines stay,
+  # and comments, other lines, and sections stay in order. mpv is explicit and
+  # required by owe, so it becomes a dependency.
   home, bin = scenario(root, 'home', 'explicit', 'owe')
   mimeapps = File.join(home, '.config/mimeapps.list')
   write_file(mimeapps, MIMEAPPS_BEFORE)
+  desktop_file(home, '.local/share', 'firefox.desktop')
+  desktop_file(home, '.local/share', 'vlc.desktop')
+  desktop_file(home, '.local/share', 'xmpv.desktop')
+  desktop_file(home, 'usr-share', 'mpv.desktop')
+  desktop_file(home, 'usr-share', 'kde/kate.desktop')
   write_file(File.join(home, '.config/mpv/mpv.conf'), "profile=gpu-hq\n")
   write_file(File.join(home, '.cache/mpv/shaders/cache.bin'), 'cache')
   write_file(File.join(home, '.config/other/keep.conf'), 'keep')
@@ -143,6 +173,14 @@ Dir.mktmpdir('archon-media-migration-') do |root|
   run_migration(home, bin)
   assert_equal('', pacman_changes(bin))
 
+  # Without XDG_DATA_HOME, the desktop files are looked up in ~/.local/share.
+  home, bin = scenario(root, 'default-data-home', 'absent')
+  default_home = File.join(home, '.config/mimeapps.list')
+  write_file(default_home, "[Default Applications]\nx-scheme-handler/http=firefox.desktop;Postman.desktop\n")
+  desktop_file(home, '.local/share', 'firefox.desktop')
+  run_migration(home, bin, 'XDG_DATA_HOME' => nil)
+  assert_equal("[Default Applications]\nx-scheme-handler/http=firefox.desktop;\n", File.read(default_home))
+
   # A file that holds only media lines is removed, as on a new install.
   home, bin = scenario(root, 'only-media', 'absent')
   only_media = File.join(home, '.config/mimeapps.list')
@@ -157,11 +195,12 @@ Dir.mktmpdir('archon-media-migration-') do |root|
   run_migration(home, bin)
   assert_equal("[Default Applications]\n", File.read(headers))
 
-  # A file with no media handlers is not rewritten: its bytes and modification
+  # A file with no stale handlers is not rewritten: its bytes and modification
   # time stay the same, even without a final newline.
   home, bin = scenario(root, 'unchanged', 'dependency', 'owe')
   unchanged = File.join(home, '.config/mimeapps.list')
   write_file(unchanged, "[Default Applications]\ntext/plain=firefox.desktop")
+  desktop_file(home, '.local/share', 'firefox.desktop')
   old_time = Time.at(1_000_000_000)
   File.utime(old_time, old_time, unchanged)
   run_migration(home, bin)
@@ -170,4 +209,4 @@ Dir.mktmpdir('archon-media-migration-') do |root|
   assert_equal('', pacman_changes(bin))
 end
 
-puts 'Media player migration tests passed.'
+puts 'Default apps migration tests passed.'
