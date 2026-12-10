@@ -3,6 +3,42 @@
 Potential work, not yet agreed. When an item is taken up, items that change
 another repository go there as a handoff.
 
+An item with the line `Remind at session start.` is shown when a new Claude
+Code chat opens in this repository, through a `SessionStart` hook in the
+untracked `.claude/settings.local.json`.
+
+## 8. Retest the NVIDIA freeze when external monitors wake
+
+Added 2026-12-10. Highest priority.
+
+Remind at session start.
+
+The desktop froze permanently, needing a forced reboot, when two external
+monitors on the NVIDIA GPU woke from idle after the screen had locked. No
+suspend was involved. The trace showed the driver stuck in its DIFR prefetch
+code (`nvDIFRPrefetchSurfaces`). The user reported it on
+[NVIDIA open-gpu-kernel-modules#1205](https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1205),
+where NVIDIA's maintainer said on 2026-12-08 that the complete DIFR fix is in
+driver 620.85.02 and later, and closed the issue. The user promised there to
+retest and report back.
+
+Omarchy 4.6.1 ships 620.85.02 (`linux-omarchy-nvidia-open 1:7.3.6-17`). The
+update is installed and waits for a restart.
+
+Steps:
+
+1. Restart, then confirm that `pacman -Q linux-omarchy-nvidia-open` shows
+   `1:7.3.6-17` or later and that `cat /sys/module/nvidia/version` shows
+   620.85.02 or later.
+2. Connect both external monitors and let the screen lock and the displays turn
+   off from idle several times.
+3. If it freezes again, collect the hung-task traces from the previous boot's
+   kernel log (`sudo journalctl -k -b -1`) and report on NVIDIA#1205.
+   Otherwise, post a short note there that 620.85.02 fixed it.
+
+The matching Omarchy report from another hybrid Intel and NVIDIA laptop,
+[omarchy#18603](https://github.com/omacom/omarchy/issues/18603), is still open.
+
 ## 1. Protection against package supply-chain attacks
 
 Added 2026-10-30. Prompted by the September 2025 npm attacks (the hijacked
