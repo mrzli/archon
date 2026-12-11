@@ -104,3 +104,34 @@ Added 2026-11-29, a nit left open by the review of the VS Code part of the
 workspace `start` that adds and closes projects. When `arc w vsc start` adds
 tabs to a single tracked window and adding them fails, that window stays a
 one-window tabbed group instead of going back to a plain window.
+
+## 9. Restore the kernel Bugzilla API key on a reinstalled computer
+
+Added 2026-12-11. Low priority. Prompted by filing the Wi-Fi freeze as
+[kernel bug 222412](https://bugzilla.kernel.org/show_bug.cgi?id=222412).
+
+An agent needs the user's API key to post on bugzilla.kernel.org. The key is
+only in `~/.config/bugzilla/kernel-api-key`, which a reinstall erases. The user
+may not need it again. If it is lost, a new one can be created in the Bugzilla
+account's preferences, so this only saves a few minutes.
+
+Proposed approach: use the existing secrets store
+(`arc projects secrets init`), and keep the value in Bitwarden. The key itself
+must never be committed.
+
+1. The user saves the key in Bitwarden.
+2. Add `KERNEL_BUGZILLA_API_KEY` to `NAMES` in
+   `components/archon-cli/lib/archon/commands/projects/secrets/secrets.rb`.
+   Update the name list in the `README.md` beside it and the expectations in
+   `components/archon-cli/tests/secrets_test.rb`, then run
+   `bash tests/test.sh`.
+3. The user runs `arc setup` and `arc projects secrets init`, which adds the
+   empty entry. The user then pastes the key into
+   `~/.local/share/archon/secrets/secrets.env`.
+4. Delete `~/.config/bugzilla/kernel-api-key`.
+
+After a reinstall, the "Set up secrets" section of `docs/installation.md`
+already covers this key, because the user fills in every listed secret from
+Bitwarden. No project's `.env.template` should use this name. To post, an agent
+reads the value from the store and sends it in the `X-BUGZILLA-API-KEY` header
+to `https://bugzilla.kernel.org/rest`.
