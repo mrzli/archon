@@ -108,16 +108,18 @@ end
 
 check('repeat runs preserve user files and avoid duplicate configuration', :full) do |repo, home, _bin, env|
   FileUtils.mkdir_p(["#{home}/Projects", "#{home}/.claude"])
-  File.write("#{home}/.claude/settings.json", '{"theme": "dark"}')
+  File.write("#{home}/.claude/settings.json", '{"theme": "dark", "env": {"CLAUDE_CODE_EXTRA": "kept", "ANTHROPIC_MODEL": "sonnet"}}')
   # A clean Omarchy 4.5 install ships Superwhisper as the selected dictation backend.
   state = env.fetch('SYSTEM_FIXTURE')
   FileUtils.touch("#{state}/superwhisper-bin")
   File.write("#{state}/dictation-backend", "superwhisper\n")
-  2.times do
+  2.times do |run|
     output, error, status = run_setup(repo, env)
     assert status.success?, error
     assert output.include?("Installed but not in data/vscode-extensions.txt:\n      unlisted.extension\n")
     assert !File.exist?("#{home}/Projects")
+    # Only the second run finds the settings already configured and skips them.
+    assert output.include?('Claude Code settings are already configured; skipping') == (run == 1)
   end
   assert File.read("#{home}/personal-file") == "preserve\n"
   assert File.read("#{home}/managed-file") == "managed\n"
@@ -130,6 +132,7 @@ check('repeat runs preserve user files and avoid duplicate configuration', :full
   assert claude_settings['theme'] == 'dark'
   assert claude_settings['statusLine'] == { 'type' => 'command', 'command' => 'bash ~/.claude/statusline-command.sh' }
   assert claude_settings['cleanupPeriodDays'] == 365
+  assert claude_settings['env'] == { 'CLAUDE_CODE_EXTRA' => 'kept', 'ANTHROPIC_MODEL' => 'opus' }
   assert File.read("#{home}/.bashrc").scan('source ').length == 1
   assert commands(env).none? { |args| args.include?('existing.extension') }
   assert commands(env).count { |args| args.include?('clone') } == 1
@@ -159,6 +162,17 @@ check('repeat runs preserve user files and avoid duplicate configuration', :full
   home_copy = ->(args) { args.first == 'rsync' && args.any? { |a| a.start_with?('--exclude-from=') } }
   assert calls.select { |args| home_copy.(args) || args == instructions } ==
          [calls.find(&home_copy), instructions] * 2
+end
+
+check('a fresh home gets Claude Code settings with the managed model variable', :none) do |repo, home, _bin, env|
+  _, error, status = run_operation(repo, env, 'configure_claude_settings(home)')
+  assert status.success?, error
+  settings = JSON.parse(File.read("#{home}/.claude/settings.json"))
+  assert settings == {
+    'statusLine' => { 'type' => 'command', 'command' => 'bash ~/.claude/statusline-command.sh' },
+    'cleanupPeriodDays' => 365,
+    'env' => { 'ANTHROPIC_MODEL' => 'opus' }
+  }
 end
 
 check('agent instructions are delegated to Omarchy on every run', :tools) do |repo, _home, _bin, env|

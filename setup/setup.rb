@@ -361,13 +361,17 @@ def configure_claude_settings(home)
     'statusLine' => { 'type' => 'command', 'command' => 'bash ~/.claude/statusline-command.sh' },
     'cleanupPeriodDays' => 365 # Keep transcripts for a year instead of the default 30 days.
   }
+  # A resumed session keeps the model it was saved on. The opus alias follows the newest Opus, so resumed sessions use it.
+  managed_env = { 'ANTHROPIC_MODEL' => 'opus' }
   FileUtils.mkdir_p(File.dirname(settings_file))
   # Claude Code also writes this file, so only the managed keys are changed.
   settings = File.exist?(settings_file) ? JSON.parse(File.read(settings_file)) : {}
-  if settings.slice(*managed.keys) == managed
+  env = settings.fetch('env', {})
+  if settings.slice(*managed.keys) == managed && env.slice(*managed_env.keys) == managed_env
     log_info 'Claude Code settings are already configured; skipping'
   else
     settings.merge!(managed)
+    settings['env'] = env.merge(managed_env)
     File.write(settings_file, "#{JSON.pretty_generate(settings)}\n")
     log_info 'Configured Claude Code settings'
   end
