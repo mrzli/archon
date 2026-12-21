@@ -135,3 +135,39 @@ already covers this key, because the user fills in every listed secret from
 Bitwarden. No project's `.env.template` should use this name. To post, an agent
 reads the value from the store and sends it in the `X-BUGZILLA-API-KEY` header
 to `https://bugzilla.kernel.org/rest`.
+
+## 10. A command that moves a project: `arc projects move`
+
+Added 2026-12-21. Low priority: build it when a project next has to be renamed
+or moved. Prompted by renaming `project-tooling` to `project-template` by hand
+on 2026-12-19. The command was first planned for `project-template`. In that
+repository's session, the user preferred Archon as its place and "move" as its
+name. It works on any repository under `~/projects/personal/<owner>/<name>` and
+needs nothing from the template.
+
+Proposed form: `arc projects move <owner>/<name> <new-owner>/<new-name>`. The
+name, the owner, or both may change. The command:
+
+1. Changes the repository on GitHub: a rename, or a transfer for a new owner.
+   It asks for confirmation before a transfer.
+2. Moves the folder and updates the remote.
+3. Optionally copies Claude Code's session history to the new path's folder,
+   `~/.claude/projects/<encoded path>`.
+4. Lists the mentions of the old name and address in all the user's
+   repositories.
+
+It can't run while a session is open in the folder. An agent then fixes the
+mentions, including those in the moved project, and runs each changed project's
+checks.
+
+`bin/dev libs rename` in `~/projects/personal/mrzli-jslib/.meta` is a model for
+the mechanical part (`tools/src/rename.ts` and `tools/src/repo.ts`).
+
+Open points:
+
+- Check GitHub's transfer rules in its documentation: the rights needed,
+  whether the other side must accept, and redirects. So far they were described
+  only from memory.
+- Copying the session history relies on undocumented Claude Code behavior. It
+  worked once by hand: the old sessions were listed in the new folder. Get the
+  user's approval before code relies on it.
