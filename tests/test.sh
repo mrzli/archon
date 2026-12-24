@@ -4,10 +4,10 @@ set -euo pipefail
 
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 
-printf '%s\n' 'Setup and WoW Ruby syntax checks'
+printf '%s\n' 'Setup, WoW, and script Ruby syntax checks'
 while IFS= read -r -d '' path; do
   ruby -c "$path" > /dev/null
-done < <(find "$repo_root/setup" "$repo_root/components/wow-setup" "$repo_root/tests" -type f -name '*.rb' -print0)
+done < <(find "$repo_root/setup" "$repo_root/components/wow-setup" "$repo_root/scripts" "$repo_root/tests" -type f -name '*.rb' -print0)
 
 # Runs test files concurrently; each file's output is printed as one block.
 run_ruby_tests() {
@@ -25,7 +25,7 @@ setup_pid=$!
 printf '\n%s\n' 'Archon CLI verification'
 bash "$repo_root/components/archon-cli/tests/run.sh"
 
-printf '\n%s\n' 'Setup, WoW, and USB script tests'
+printf '\n%s\n' 'Setup, WoW, and script tests'
 setup_status=0
 wait "$setup_pid" || setup_status=$?
 cat "$setup_log"
