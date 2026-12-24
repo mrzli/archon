@@ -5,7 +5,6 @@ donjayamanne.githistory
 evzen-wybitul.magic-racket
 firsttris.vscode-jest-runner
 grapecity.gc-excelviewer
-gruntfuggly.todo-tree
 igochkov.vscode-ebnf
 lishizhen.racket-fmt
 llvm-vs-code-extensions.vscode-clangd
