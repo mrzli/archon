@@ -65,15 +65,27 @@ end
 
 # Directories with a .git directory below root, root included. Linked worktrees
 # and submodules have a .git file, so they are not listed. An unreadable
-# directory raises, because it could hide a repository.
+# directory raises, because it could hide a repository. One that vanishes during
+# the search is skipped, as it hides none.
 def find_repositories(root)
   repositories = []
   pending = [root]
   until pending.empty?
     directory = pending.pop
-    Dir.each_child(directory) do |child|
+    begin
+      children = Dir.children(directory)
+    rescue Errno::ENOENT
+      raise if directory == root
+
+      next
+    end
+    children.each do |child|
       path = File.join(directory, child)
-      next if child == 'node_modules' || !File.lstat(path).directory?
+      begin
+        next if child == 'node_modules' || !File.lstat(path).directory?
+      rescue Errno::ENOENT
+        next
+      end
 
       if child == '.git'
         name = directory == root ? File.basename(root) : directory.delete_prefix(File.join(root, ''))
@@ -90,7 +102,8 @@ end
 # directory keeps Git from falling back to an enclosing repository.
 def git_lines(repository, arguments, input: '')
   command = ['git', "--git-dir=#{File.join(repository.path, '.git')}", '-c', 'core.quotepath=false', *arguments]
-  Open3.popen3(*command) do |stdin, stdout, stderr, process|
+  # The C locale keeps Git's messages in English for the check below.
+  Open3.popen3({ 'LC_ALL' => 'C' }, *command) do |stdin, stdout, stderr, process|
     writer = Thread.new do
       stdin.write(input)
     rescue Errno::EPIPE
@@ -230,12 +243,12 @@ def number(value)
   value.to_s.reverse.scan(/\d{1,3}/).join(',').reverse.then { |text| value.negative? ? "-#{text}" : text }
 end
 
-# Aligns the columns; the first `left` columns are text, the rest numbers.
-def table(headers, rows, left: 1)
+# Aligns the columns: those in text_columns to the left, the numbers to the right.
+def table(headers, rows, text_columns:)
   widths = headers.each_index.map { |column| [headers, *rows].map { |row| row[column].length }.max }
   [headers, *rows].map do |row|
     row.each_with_index.map do |cell, column|
-      column < left ? cell.ljust(widths[column]) : cell.rjust(widths[column])
+      text_columns.include?(column) ? cell.ljust(widths[column]) : cell.rjust(widths[column])
     end.join('  ').rstrip
   end.join("\n")
 end
@@ -261,11 +274,11 @@ def month_tables(entries, days)
   [
     'Totals per month',
     table(['month', 'days', *TOTAL_HEADERS],
-          periods.map { |name, count, totals| [name, count.to_s, *total_cells(totals)] }),
+          periods.map { |name, count, totals| [name, count.to_s, *total_cells(totals)] }, text_columns: [0]),
     '',
     'Averages per calendar day',
     table(['month', 'days', *TOTAL_HEADERS[0...-1]],
-          periods.map { |name, count, totals| [name, count.to_s, *average_cells(totals, count)] })
+          periods.map { |name, count, totals| [name, count.to_s, *average_cells(totals, count)] }, text_columns: [0])
   ]
 end
 
@@ -274,7 +287,8 @@ def repository_table(entries)
                 .map { |repository, own| [repository.name, Totals.of(own)] }
                 .sort_by { |name, totals| [-totals.added, name] }
   ['Totals per repository',
-   table(['repository', *TOTAL_HEADERS], rows.map { |name, totals| [name, *total_cells(totals)] })]
+   table(['repository', *TOTAL_HEADERS], rows.map { |name, totals| [name, *total_cells(totals)] },
+         text_columns: [0])]
 end
 
 def top_commit_table(entries)
@@ -283,14 +297,8 @@ def top_commit_table(entries)
     commit = entry.commit
     [commit.repository.name, commit.date.iso8601, number(entry.added), number(entry.new_lines), commit.subject]
   end
-  # The subject is last and left-aligned, so its width never pads the numbers.
-  headers = ['repository', 'date', 'lines', 'new', 'subject']
-  widths = headers.each_index.map { |column| [headers, *rows].map { |row| row[column].length }.max }
-  lines = [headers, *rows].map do |repository, date, added, new_lines, subject|
-    [repository.ljust(widths[0]), date.ljust(widths[1]), added.rjust(widths[2]), new_lines.rjust(widths[3]),
-     subject].join('  ')
-  end
-  ["Commits that added the most code and tests (top #{TOP_COMMITS})", *lines]
+  ["Commits that added the most code and tests (top #{TOP_COMMITS})",
+   table(['repository', 'date', 'lines', 'new', 'subject'], rows, text_columns: [0, 1, 4])]
 end
 
 def daily_totals(entries, days)
@@ -300,7 +308,8 @@ end
 
 def daily_table(daily)
   ['Per day',
-   table(['date', *TOTAL_HEADERS], daily.map { |day, totals| [day.iso8601, *total_cells(totals)] })]
+   table(['date', *TOTAL_HEADERS], daily.map { |day, totals| [day.iso8601, *total_cells(totals)] },
+         text_columns: [0])]
 end
 
 def daily_csv(daily)
@@ -357,8 +366,7 @@ def global_email
   output.chomp
 end
 
-def report(entries, days, repository_count:, email:, today:)
-  shown = entries.select { |entry| entry.commit.date >= days.first }
+def report(shown, days, repository_count:, email:, today:)
   [
     "Commits by #{email} from #{days.first} to #{days.last} in #{repository_count} repositories.",
     "Today, #{today}, is not over.",
@@ -383,12 +391,10 @@ def main(arguments)
   entries = read_entries(repositories, email)
   last_day = [today, *entries.map { |entry| entry.commit.date }].max
   days = (options[:since]..last_day).to_a
+  shown = entries.select { |entry| entry.commit.date >= days.first }
 
-  puts report(entries, days, repository_count: repositories.size, email: email, today: today)
-  if options[:csv]
-    shown = entries.select { |entry| entry.commit.date >= days.first }
-    File.write(options[:csv], daily_csv(daily_totals(shown, days)))
-  end
+  puts report(shown, days, repository_count: repositories.size, email: email, today: today)
+  File.write(options[:csv], daily_csv(daily_totals(shown, days))) if options[:csv]
 rescue Failure, OptionParser::ParseError, SystemCallError => error
   warn "count-lines: #{error.message}"
   exit 1

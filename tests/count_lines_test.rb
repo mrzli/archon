@@ -208,10 +208,14 @@ test 'a broken branch stops the script instead of lowering the totals' do |root|
   assert errors.include?("cannot read repository #{root}/repos/app"), errors
 end
 
-test 'rejects a date before the start and explains the options' do |root|
+test 'rejects a date before the start and a missing root, and explains the options' do |root|
   _, errors, status = run_script(root, '--since', '2026-10-01')
   assert !status.success?
   assert errors.include?('--since must not be before 2026-10-06'), errors
+
+  _, errors, status = run_script(root, '--root', "#{root}/missing")
+  assert !status.success?
+  assert errors.include?("#{root}/missing"), errors
 
   output, _, status = run_script(root, '--help')
   assert status.success?
