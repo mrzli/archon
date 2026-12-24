@@ -15,5 +15,10 @@ Branch: `remove-todo-tree`, from master `77bbd88`.
 - **Footprint:** `data/vscode-extensions.txt`,
   `migrations/uninstall-todo-tree.sh`.
 - **Depends on:** nothing.
-- **Status:** in progress.
-- **Times:** started 2026-12-24 21:26.
+- **Status:** integrated.
+- **Commits:** `0feae8a`.
+- **Times:** started 2026-12-24 21:26, integrated 2026-12-24 21:28,
+  2 min. Implementer 66 s.
+- **Measurements:** implemented by a fork on Opus 5.6, 83,452 tokens. No
+  restarts. First run of the checks passed. Review by a fresh agent on Opus: 1
+  nit, an unwrapped commit message body, left as it is.
