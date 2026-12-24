@@ -9,7 +9,7 @@ Report how much code the user committed over time, and what explains the large n
 
 Run `scripts/count-lines.rb` from the repository root instead of writing a new counter. `--help` explains what it counts and its options.
 
-Find when the previous review was asked for in `~/.claude/history.jsonl`. Each line has the message in `display` and its time in `timestamp`, in milliseconds. Look for earlier requests like this one, not the current request. Report both the whole period and the days since that review, for example with a second run with `--since`. If there is no earlier review, report the whole period and say so.
+Find when the previous review was asked for in `~/.claude/history.jsonl`. Each line has the message in `display` and its time in `timestamp`, in milliseconds. Use the last request for a review of the whole period before the current one, not a question about a day or two. Report both the whole period and the days since that review, for example with a second run with `--since`. If there is no earlier review, report the whole period and say so.
 
 ## Explain
 
