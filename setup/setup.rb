@@ -157,6 +157,7 @@ def install_packages
     'foliate',     # E-book reader
     'qbittorrent', # BitTorrent client
     'dbeaver',     # Database client
+    'blender',     # 3D creation suite
     'img2pdf',     # Convert images to PDF
     'perf',        # Linux kernel performance profiler
     'ccache',      # Compiler cache, for C++ builds such as trading-app's
