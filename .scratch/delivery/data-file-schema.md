@@ -16,5 +16,11 @@ Source: a handoff from the nereus repository, which the user passed in.
   examples, not a closed list. Runs in a fork, since it is a small change.
 - **Footprint:** `data/home/.agents/AGENTS.md`.
 - **Depends on:** nothing.
-- **Status:** in progress.
-- **Times:** started 2026-12-27 16:53.
+- **Status:** integrated. Two design findings on the agreed wording wait for the
+  user's answer.
+- **Commits:** `fa374f5`.
+- **Times:** started 2026-12-27 16:53, integrated 2026-12-27 16:54, 1 min.
+  Implementer 16 s, review 15 s.
+- **Measurements:** implemented by a fork on Opus 5.6, 68,800 tokens. No
+  restarts. First run of the checks passed. Review by a fresh agent on Opus,
+  50,092 tokens: no defects, 2 minor design findings on the handoff's own text.
