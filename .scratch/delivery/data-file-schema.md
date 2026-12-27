@@ -16,11 +16,25 @@ Source: a handoff from the nereus repository, which the user passed in.
   examples, not a closed list. Runs in a fork, since it is a small change.
 - **Footprint:** `data/home/.agents/AGENTS.md`.
 - **Depends on:** nothing.
-- **Status:** integrated. Two design findings on the agreed wording wait for the
-  user's answer.
+- **Status:** integrated. Its two design findings became item 2.
 - **Commits:** `fa374f5`.
 - **Times:** started 2026-12-27 16:53, integrated 2026-12-27 16:54, 1 min.
   Implementer 16 s, review 15 s.
 - **Measurements:** implemented by a fork on Opus 5.6, 68,800 tokens. No
   restarts. First run of the checks passed. Review by a fresh agent on Opus,
   50,092 tokens: no defects, 2 minor design findings on the handoff's own text.
+
+## 2. Close two gaps in the wording
+
+- **Decision:** In the paragraph item 1 added, make two replacements and change
+  nothing else. Runs in a fork, since it is a small change.
+  - "a plain lookup table from a key to one value" becomes "a plain lookup
+    table whose entries will only ever hold one value".
+  - "Change the schema only when the structure has to hold a new kind of
+    information." becomes "Change the schema when the structure has to hold a
+    new kind of information or when the structure itself improves, not to fit a
+    change of the data."
+- **Footprint:** `data/home/.agents/AGENTS.md`.
+- **Depends on:** item 1.
+- **Status:** in progress.
+- **Times:** started 2026-12-27 16:55.
