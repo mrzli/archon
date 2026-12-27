@@ -36,5 +36,10 @@ Source: a handoff from the nereus repository, which the user passed in.
     change of the data."
 - **Footprint:** `data/home/.agents/AGENTS.md`.
 - **Depends on:** item 1.
-- **Status:** in progress.
-- **Times:** started 2026-12-27 16:55.
+- **Status:** integrated.
+- **Commits:** `a6109b1`.
+- **Times:** started 2026-12-27 16:55, integrated 2026-12-27 16:56,
+  1 min. Implementer 11 s, review about 11 s.
+- **Measurements:** implemented by a fork on Opus 5.6, 78,998 tokens. No
+  restarts. First run of the checks passed. Review by a fresh agent on Opus: no
+  findings.
