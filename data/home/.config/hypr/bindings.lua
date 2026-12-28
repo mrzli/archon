@@ -28,7 +28,7 @@ if o.dictation_installed() then
   -- Letting go of Right Alt then sends a second, plain stop, which changes nothing.
   -- The check uses "test" because Hyprland reads a leading "[...]" in a command as
   -- window rules and removes it.
-  o.bind("ALT + C", "Archon: Copy dictation to clipboard (while holding Right Alt)", function()
+  o.bind("ALT + C", "Archon: Copy dictation (Right Alt)", function()
     if not hl.is_key_down("Alt_R") then
       return { ok = false }
     end
