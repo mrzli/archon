@@ -3,7 +3,18 @@ o.bind("SUPER + SHIFT + L", "Move grouped window forward", hl.dsp.group.move_win
 
 -- Omarchy's own dictation keys, such as holding Right Alt, use the same check.
 if o.dictation_installed() then
-  o.bind("ALT + ESCAPE", "Cancel dictation", "voxtype record cancel")
+  -- With the Croatian layout active, Right Alt is AltGr and does not set the Alt
+  -- modifier. So Alt + Escape and Alt + C ignore modifiers and check which key is
+  -- held, and pass the key on to the app when the check fails.
+  local function cancel_dictation()
+    if not (hl.is_key_down("Alt_L") or hl.is_key_down("Alt_R")) then
+      return { ok = false }
+    end
+    hl.exec_cmd("voxtype record cancel")
+  end
+  -- Lets Omarchy's keybindings menu run it.
+  o.bind_commands[cancel_dictation] = "voxtype record cancel"
+  o.bind("ALT + ESCAPE", "Cancel dictation", cancel_dictation, { ignore_mods = true, auto_consuming = true })
 
   -- Only Right Alt dictates, so with Left Alt the key goes on to the app, such as
   -- fzf in a terminal. Checking the held key needs no state that a config reload
@@ -17,7 +28,7 @@ if o.dictation_installed() then
       return { ok = false }
     end
     hl.exec_cmd('[ "$(voxtype status)" = recording ] && voxtype record stop --clipboard')
-  end, { auto_consuming = true })
+  end, { ignore_mods = true, auto_consuming = true })
 
   -- Reads the dictation history, which setup turns on.
   o.bind("CTRL + ALT + V", "Paste last dictation again", "voxtype paste-last")
