@@ -4,20 +4,24 @@ Branch: `paste-last-dropped-letters`, from `e9a2c70`.
 
 ## 1. Repair Ctrl+Alt+V dropping letters
 
-Status: in progress.
+Status: integrated on the branch. Waiting for the user to try it with real keys.
+
+Commits: `e441ba7`, `1cb566c`.
 
 Decision: the user reported on 2026-12-28 that Ctrl+Alt+V retypes the last
 dictation with letters missing, such as "y name is Goran" for "My name is
 Goran". Another paste lost its first letter and one later letter.
 
 - Cause: `voxtype paste-last` starts typing 150 ms after the key press, while
-  Ctrl, Alt, or V is often still held. Letters typed meanwhile combine with the
-  held keys. A key released during the typing is the likely cause of the later
-  missing letter. Voxtype's own `output.wait_for_modifier_release` is on but
-  cannot work here: it reads `/dev/input`, and the user is not in the `input`
-  group, so it turns itself off (`src/output/modifier_guard.rs` in Voxtype
-  1.4.4). Whether the typing overlapped the held keys was inferred from the
-  code, not measured.
+  Ctrl and Alt are often still held. Its typing tool, wtype, gives each new
+  character the next temporary key code, and Hyprland matches those codes
+  against shortcuts. The first character acts as Alt+Escape, which is Archon's
+  cancel shortcut, and the 15th different one as Tab with Ctrl or Alt, which
+  Omarchy binds. This matches both reports exactly. Voxtype's own
+  `output.wait_for_modifier_release` is on but cannot work here: it reads
+  `/dev/input`, and the user is not in the `input` group, so it turns itself off
+  (`src/output/modifier_guard.rs` in Voxtype 1.4.4). This was reasoned from the
+  source and the live shortcuts, not reproduced with real keys.
 - Expected: the whole text is typed, however long the keys are held.
 - Repair: the shortcut waits in Hyprland until Ctrl, Alt, and V are all
   released, checked with `hl.is_key_down` from an `hl.timer`, and only then runs
@@ -37,4 +41,9 @@ Depends on: nothing.
 Model: a fork of the main session, because it is a few lines with a settled
 design.
 
-Times: started 2026-12-28 13:56.
+Times: started 2026-12-28 13:56, integrated 2026-12-28 14:00, 4 minutes. The implementer
+ran for 1.2 minutes.
+
+Measurements: Opus 5.6 fork; no restarts or takeovers; review on Opus 5.6 found
+1 minor, applied as suggested, and 2 nits, left open; first run of the required
+checks passed; 237,062 tokens.
