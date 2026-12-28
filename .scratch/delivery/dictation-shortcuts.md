@@ -39,3 +39,28 @@ ran for 8 minutes.
 Measurements: Opus 5.6 implementer; no restarts or takeovers; review found 1
 blocking and 2 nits, 1 fix round on the same model; first run of the required
 checks passed; 213,789 tokens.
+
+## 2. Repair Alt+C, which never copies the dictation
+
+Status: in progress.
+
+Decision: the user reported on 2026-12-28 that Right Alt+C does nothing while
+Right Alt+Escape works.
+
+- Cause: the command passed to `hl.exec_cmd` starts with `[ "$(voxtype status)"`.
+  Hyprland 0.57.2 reads a leading `[...]` as window rules
+  (`spawnWithRules` in `Executor.cpp`) and removes it. The shell then gets
+  `&& voxtype record stop --clipboard`, which is a syntax error.
+- Expected: Alt+C while Right Alt is held stops the recording and copies the
+  text, and does nothing when nothing is recording.
+- Repair: write the check with `test` instead of `[`, and say why in the comment.
+- Reproduction: `sh -c ' && echo ran'` fails with a syntax error, and Voxtype's
+  history shows every dictation that was not cancelled as typed.
+
+Footprint: `data/home/.config/hypr/bindings.lua`.
+
+Depends on: item 1.
+
+Model: a fork of the main session, because it is a one-line change.
+
+Times: started 2026-12-28 13:31.
