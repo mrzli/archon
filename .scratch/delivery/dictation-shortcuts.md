@@ -4,7 +4,7 @@ Branch: `dictation-shortcuts`, from `938bd7a`.
 
 ## 1. Dictation cancel, clipboard, and recovery shortcuts
 
-Status: integrated on the branch. The user confirmed on 2026-12-28 that Alt+C works,
+Status: done. The user confirmed on 2026-12-28 that Alt+C works,
 and that left Alt+C still opens fzf in the terminal.
 
 Commits: `ddacb3c`, `b34df20`, `caf6b4b`.
@@ -43,7 +43,7 @@ checks passed; 213,789 tokens.
 
 ## 2. Repair Alt+C, which never copies the dictation
 
-Status: integrated on the branch. The user confirmed on 2026-12-28 that Alt+C works,
+Status: done. The user confirmed on 2026-12-28 that Alt+C works,
 and that left Alt+C still opens fzf in the terminal.
 
 Commits: `033c109`.
@@ -75,7 +75,7 @@ nothing; first run of the required checks passed; 166,879 tokens.
 
 ## 3. Mark Archon's shortcuts in the keybindings menu
 
-Status: integrated on the branch.
+Status: done.
 
 Commits: `87ce92a`, `11d66e2`. The second applies the review's nit as
 suggested, approved by the user on 2026-12-28: the Alt+C description is
@@ -101,7 +101,7 @@ one nit, left open; first run of the required checks passed; 177,180 tokens.
 
 ## 4. Record the rule for the user's own shortcuts
 
-Status: integrated on the branch.
+Status: done.
 
 Commits: `16fa2f1`.
 
