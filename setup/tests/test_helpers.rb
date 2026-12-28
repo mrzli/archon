@@ -110,7 +110,8 @@ def prepare_voice(_repo, _home, root)
   File.write("#{root}/voice-config.json", JSON.generate({
     'engine' => 'whisper', 'whisper.model' => 'base.en', 'whisper.mode' => 'local',
     'whisper.language' => 'en', 'audio.device' => 'my microphone', 'hotkey.enabled' => false,
-    'whisper.gpu_isolation' => true, 'whisper.on_demand_loading' => true, 'whisper.gpu_device' => 1
+    'whisper.gpu_isolation' => true, 'whisper.on_demand_loading' => true, 'whisper.gpu_device' => 1,
+    'history.enabled' => false
   }))
 end
 

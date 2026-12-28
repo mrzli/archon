@@ -129,7 +129,9 @@ def configure_voice_ai
     'whisper.model' => 'large-v3-turbo',
     'whisper.gpu_isolation' => false,
     'whisper.on_demand_loading' => false,
-    'whisper.gpu_device' => 0
+    'whisper.gpu_device' => 0,
+    # Lets a dictation be pasted again.
+    'history.enabled' => true
   }
   current = JSON.parse(capture('voxtype', 'config', 'get', '--json'))
   settings.each do |key, value|

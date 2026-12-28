@@ -310,7 +310,8 @@ check('GPU dictation requests the model and skips unchanged settings and variant
     %w[voxtype config set whisper.model large-v3-turbo],
     %w[voxtype config set whisper.gpu_isolation false],
     %w[voxtype config set whisper.on_demand_loading false],
-    %w[voxtype config set whisper.gpu_device 0]
+    %w[voxtype config set whisper.gpu_device 0],
+    %w[voxtype config set history.enabled true]
   ].sort
   assert calls.index(download) < calls.index(switch)
   assert calls.index(switch) < calls.index(settings.first)
