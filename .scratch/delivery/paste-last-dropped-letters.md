@@ -4,7 +4,8 @@ Branch: `paste-last-dropped-letters`, from `e9a2c70`.
 
 ## 1. Repair Ctrl+Alt+V dropping letters
 
-Status: integrated on the branch. Waiting for the user to try it with real keys.
+Status: done. The user confirmed on 2026-12-28 that the full text appears, even after
+holding the keys for about five seconds.
 
 Commits: `e441ba7`, `1cb566c`.
 
