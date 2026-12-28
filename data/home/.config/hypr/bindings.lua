@@ -35,9 +35,11 @@ if o.dictation_installed() then
     hl.exec_cmd('test "$(voxtype status)" = recording && voxtype record stop --clipboard')
   end, { ignore_mods = true, auto_consuming = true })
 
-  -- Voxtype types the text, and letters typed while this shortcut's keys are held
-  -- get lost, so wait until all of them are released. Voxtype's own wait for that
-  -- does not work here, because it needs read access to the keyboard devices.
+  -- Voxtype types with temporary key codes, which Hyprland matches against
+  -- shortcuts. While Ctrl or Alt is held, the first letter acts as Escape and the
+  -- 15th different one as Tab, so they get lost. Wait until all of the shortcut's
+  -- keys are released. Voxtype's own wait for that does not work here, because it
+  -- needs read access to the keyboard devices.
   local paste_last_command = "voxtype paste-last"
   local paste_last_keys = { "Control_L", "Control_R", "Alt_L", "Alt_R", "v" }
   local paste_last_waiting = false
