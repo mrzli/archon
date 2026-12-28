@@ -5,7 +5,7 @@ Source: a handoff from the skills repository, passed in by the user on
 
 ## 1. Change the default for older persisted data
 
-Status: in progress.
+Status: integrated.
 
 Decision, in `data/home/.agents/AGENTS.md`:
 
@@ -26,4 +26,13 @@ Footprint: `data/home/.agents/AGENTS.md` only. Depends on: nothing.
 
 Model: a fork, because it is a small change with no open design question.
 
-Times: started 2026-12-28 22:40.
+Commits: 723f506, and ad4aad0 for the review's wording. The review changed
+"tell the user" to "ask the user first" and added "or the user asks for it",
+so the text in the file differs slightly from the decision above.
+
+Times: started 2026-12-28 22:40, integrated 2026-12-28 22:41, 1 min. The
+implementer ran 13 s and the review 12 s.
+
+Measurements: implementer Opus 5.6 (fork), 77k tokens; no restarts. Review by a
+fresh Opus agent, 51k tokens: 0 blocking, 0 major, 1 minor, 1 nit, both fixed
+exactly as suggested in one round. First run of the required checks passed.
