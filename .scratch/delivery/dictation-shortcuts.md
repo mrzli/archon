@@ -90,3 +90,27 @@ Depends on: item 2.
 Model: a fork of the main session, because it is a small text change.
 
 Times: started 2026-12-28 13:42.
+
+## 4. Record the rule for the user's own shortcuts
+
+Status: in progress.
+
+Decision, requested by the user on 2026-12-28: `data/AGENTS.md` gets a section
+on Hyprland shortcuts, so that the user's own shortcuts stay findable in
+Omarchy's keybindings menu (Super+K). It says:
+
+- Every shortcut in `home/.config/hypr/bindings.lua` has a description that
+  starts with `Archon: ` and says what the shortcut does, because the menu shows
+  that text and typing "archon" there lists only these shortcuts.
+- When a shortcut is added or changed, its description is added or updated in
+  the same change. Removing the binding removes it from the menu, so there is
+  no separate list to maintain.
+
+Footprint: `data/AGENTS.md`.
+
+Depends on: nothing. It describes the pattern item 3 introduces, and touches no
+file of item 3.
+
+Model: a fork of the main session, because it is a few lines in one file.
+
+Times: started 2026-12-28 13:42.
