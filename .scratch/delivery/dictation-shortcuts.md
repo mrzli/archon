@@ -4,7 +4,9 @@ Branch: `dictation-shortcuts`, from `938bd7a`.
 
 ## 1. Dictation cancel, clipboard, and recovery shortcuts
 
-Status: in progress.
+Status: integrated on the branch. Waiting for the user to try it with real keys.
+
+Commits: `ddacb3c`, `b34df20`, `caf6b4b`.
 
 Decision, agreed by the user on 2026-12-28:
 
@@ -31,4 +33,9 @@ Depends on: nothing.
 Model: most capable tier, because how Alt+C is switched on and off with
 Omarchy's hold binding is an open design question.
 
-Times: started 2026-12-28 13:18.
+Times: started 2026-12-28 13:18, integrated 2026-12-28 13:27, 9 minutes. The implementer
+ran for 8 minutes.
+
+Measurements: Opus 5.6 implementer; no restarts or takeovers; review found 1
+blocking and 2 nits, 1 fix round on the same model; first run of the required
+checks passed; 213,789 tokens.
