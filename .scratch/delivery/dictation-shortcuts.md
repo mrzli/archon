@@ -75,7 +75,9 @@ nothing; first run of the required checks passed; 166,879 tokens.
 
 ## 3. Mark Archon's shortcuts in the keybindings menu
 
-Status: in progress.
+Status: integrated on the branch.
+
+Commits: `87ce92a`.
 
 Decision, agreed by the user on 2026-12-28: every description in
 `data/home/.config/hypr/bindings.lua` starts with `Archon: `, such as
@@ -89,11 +91,17 @@ Depends on: item 2.
 
 Model: a fork of the main session, because it is a small text change.
 
-Times: started 2026-12-28 13:42.
+Times: started 2026-12-28 13:42, integrated 2026-12-28 13:45, 3 minutes. The implementer
+ran for 1.3 minutes.
+
+Measurements: Opus 5.6 fork; no restarts or takeovers; review on Opus 5.6 found
+one nit, left open; first run of the required checks passed; 177,180 tokens.
 
 ## 4. Record the rule for the user's own shortcuts
 
-Status: in progress.
+Status: integrated on the branch.
+
+Commits: `16fa2f1`.
 
 Decision, requested by the user on 2026-12-28: `data/AGENTS.md` gets a section
 on Hyprland shortcuts, so that the user's own shortcuts stay findable in
@@ -113,4 +121,8 @@ file of item 3.
 
 Model: a fork of the main session, because it is a few lines in one file.
 
-Times: started 2026-12-28 13:42.
+Times: started 2026-12-28 13:42, integrated 2026-12-28 13:45, 3 minutes. The implementer
+ran for 0.2 minutes.
+
+Measurements: Opus 5.6 fork; no restarts or takeovers; review on Opus 5.6 found
+nothing; first run of the required checks passed; 177,031 tokens.
