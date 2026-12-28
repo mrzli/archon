@@ -35,6 +35,33 @@ if o.dictation_installed() then
     hl.exec_cmd('test "$(voxtype status)" = recording && voxtype record stop --clipboard')
   end, { ignore_mods = true, auto_consuming = true })
 
-  -- Reads the dictation history, which setup turns on.
-  o.bind("CTRL + ALT + V", "Archon: Paste last dictation again", "voxtype paste-last")
+  -- Voxtype types the text, and letters typed while this shortcut's keys are held
+  -- get lost, so wait until all of them are released. Voxtype's own wait for that
+  -- does not work here, because it needs read access to the keyboard devices.
+  local paste_last_command = "voxtype paste-last"
+  local paste_last_keys = { "Control_L", "Control_R", "Alt_L", "Alt_R", "v" }
+  local paste_last_waiting = false
+
+  local function paste_last_when_released()
+    for _, key in ipairs(paste_last_keys) do
+      if hl.is_key_down(key) then
+        hl.timer(paste_last_when_released, { timeout = 20, type = "oneshot" })
+        return
+      end
+    end
+    paste_last_waiting = false
+    -- Reads the dictation history, which setup turns on.
+    hl.exec_cmd(paste_last_command)
+  end
+
+  local function paste_last()
+    -- A second press while waiting must not paste twice.
+    if not paste_last_waiting then
+      paste_last_waiting = true
+      paste_last_when_released()
+    end
+  end
+  -- Lets Omarchy's keybindings menu run it.
+  o.bind_commands[paste_last] = paste_last_command
+  o.bind("CTRL + ALT + V", "Archon: Paste last dictation again", paste_last)
 end
