@@ -42,7 +42,9 @@ checks passed; 213,789 tokens.
 
 ## 2. Repair Alt+C, which never copies the dictation
 
-Status: in progress.
+Status: integrated on the branch. Waiting for the user to try it with real keys.
+
+Commits: `033c109`.
 
 Decision: the user reported on 2026-12-28 that Right Alt+C does nothing while
 Right Alt+Escape works.
@@ -63,4 +65,8 @@ Depends on: item 1.
 
 Model: a fork of the main session, because it is a one-line change.
 
-Times: started 2026-12-28 13:31.
+Times: started 2026-12-28 13:31, integrated 2026-12-28 13:34, 3 minutes. The implementer
+ran for 1.4 minutes.
+
+Measurements: Opus 5.6 fork; no restarts or takeovers; review on Opus 5.6 found
+nothing; first run of the required checks passed; 166,879 tokens.
