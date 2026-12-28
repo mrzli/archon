@@ -23,11 +23,13 @@ if o.dictation_installed() then
   -- Voxtype keeps the clipboard choice for the next dictation when nothing is
   -- recording, such as after a cancel or a second Alt + C, so check that first.
   -- Letting go of Right Alt then sends a second, plain stop, which changes nothing.
+  -- The check uses "test" because Hyprland reads a leading "[...]" in a command as
+  -- window rules and removes it.
   o.bind("ALT + C", "Copy dictation to clipboard (while holding Right Alt)", function()
     if not hl.is_key_down("Alt_R") then
       return { ok = false }
     end
-    hl.exec_cmd('[ "$(voxtype status)" = recording ] && voxtype record stop --clipboard')
+    hl.exec_cmd('test "$(voxtype status)" = recording && voxtype record stop --clipboard')
   end, { ignore_mods = true, auto_consuming = true })
 
   -- Reads the dictation history, which setup turns on.
