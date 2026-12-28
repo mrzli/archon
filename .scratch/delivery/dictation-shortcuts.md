@@ -4,7 +4,8 @@ Branch: `dictation-shortcuts`, from `938bd7a`.
 
 ## 1. Dictation cancel, clipboard, and recovery shortcuts
 
-Status: integrated on the branch. Waiting for the user to try it with real keys.
+Status: integrated on the branch. The user confirmed on 2026-12-28 that Alt+C works,
+and that left Alt+C still opens fzf in the terminal.
 
 Commits: `ddacb3c`, `b34df20`, `caf6b4b`.
 
@@ -42,7 +43,8 @@ checks passed; 213,789 tokens.
 
 ## 2. Repair Alt+C, which never copies the dictation
 
-Status: integrated on the branch. Waiting for the user to try it with real keys.
+Status: integrated on the branch. The user confirmed on 2026-12-28 that Alt+C works,
+and that left Alt+C still opens fzf in the terminal.
 
 Commits: `033c109`.
 
@@ -70,3 +72,21 @@ ran for 1.4 minutes.
 
 Measurements: Opus 5.6 fork; no restarts or takeovers; review on Opus 5.6 found
 nothing; first run of the required checks passed; 166,879 tokens.
+
+## 3. Mark Archon's shortcuts in the keybindings menu
+
+Status: in progress.
+
+Decision, agreed by the user on 2026-12-28: every description in
+`data/home/.config/hypr/bindings.lua` starts with `Archon: `, such as
+`Archon: Cancel dictation`, so typing "archon" in Omarchy's keybindings menu
+(Super+K) shows only Archon's shortcuts. The rest of each description stays the
+same. A comment at the top of the file states the pattern for later shortcuts.
+
+Footprint: `data/home/.config/hypr/bindings.lua`.
+
+Depends on: item 2.
+
+Model: a fork of the main session, because it is a small text change.
+
+Times: started 2026-12-28 13:42.
