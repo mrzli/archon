@@ -77,7 +77,9 @@ nothing; first run of the required checks passed; 166,879 tokens.
 
 Status: integrated on the branch.
 
-Commits: `87ce92a`.
+Commits: `87ce92a`, `11d66e2`. The second applies the review's nit as
+suggested, approved by the user on 2026-12-28: the Alt+C description is
+`Archon: Copy dictation (Right Alt)`, because the menu cut off the longer one.
 
 Decision, agreed by the user on 2026-12-28: every description in
 `data/home/.config/hypr/bindings.lua` starts with `Archon: `, such as
