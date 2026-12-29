@@ -183,3 +183,36 @@ Code sessions get, as
 `/usr/bin/codex` is a script that starts the program by its full path, as
 `/usr/bin/claude` is, and Omarchy's account dispatcher covers both, so the same
 approach should work.
+
+## 15. Run checks on another computer
+
+Added 2026-12-29. An idea, not decided. The user wants to see first whether the
+laptop is fast enough, now that its power limit is raised
+([The laptop's processor power limit](../docs/laptop-power-limit.md)).
+
+Agents on the laptop would send their heavy checks, such as `bin/dev verify` in
+`nereus`, to the desktop, and get the output and the result back. The desktop has
+a Ryzen 9 7950X and 64 GB of memory. The laptop reaches it with `ssh desktop`.
+
+How it could work: the agent commits in its worktree and runs something like
+`bin/dev verify --remote`. Git sends that commit over SSH to a folder on the
+desktop that is only for checks, which runs the check there. The user's own
+checkouts on the desktop stay untouched. When the desktop is off, the check runs
+on the laptop.
+
+What makes it hard:
+
+- `nereus` uses the `mrzli-jslib` libraries from their source folders, so the
+  matching versions must be sent too.
+- Several agents must be able to use it at once, each with its own folder.
+- Both computers need the same tool versions.
+- `bin/dev` comes from `mrzli/project-template`, so the change belongs there.
+
+First step: time `bin/dev check` on both computers, one alone and five at once,
+in temporary clones. The laptop took 12 seconds alone and 53 seconds with five on
+2026-12-29. The gain may be small: in the move of `nereus` to React, waiting for
+checks took about a quarter of the agents' time, before the power limit was
+raised.
+
+Without building anything, whole Claude Code sessions can already run on the
+desktop, over `ssh desktop` or with `herdr --remote desktop`.
