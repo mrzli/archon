@@ -21,7 +21,6 @@ openai.chatgpt
 oxc.oxc-vscode
 pomdtr.excalidraw-editor
 shopify.ruby-lsp
-steoates.autoimport
 unifiedjs.vscode-mdx
 ziglang.vscode-zig
 zknpr.sqlite-explorer
