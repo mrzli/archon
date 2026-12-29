@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Starts Claude Code with a memory limit and a lower processor priority.
+# docs/claude-session-limits.md in Archon gives the reasons.
+
+set -euo pipefail
+
+# Omarchy's account dispatcher runs this script, so starting a dispatcher again,
+# of this home or another, would loop without end.
+dispatchers=$HOME/.local/state/omarchy/agent-accounts/bin
+
+# The next claude after this script in PATH, or the first one when PATH does not
+# lead to this script.
+real=''
+seen_self=''
+IFS=: read -r -a dirs <<<"$PATH"
+for dir in "${dirs[@]}"; do
+  candidate=${dir:-.}/claude
+  # -ef compares the files themselves, so two spellings of one directory match.
+  if [[ $candidate -ef ${BASH_SOURCE[0]} ]]; then
+    seen_self=1
+    real=''
+  elif [[ $dir -ef $dispatchers || $dir == */omarchy/agent-accounts/bin ]]; then
+    continue
+  elif [[ -z $real && -f $candidate && -x $candidate ]]; then
+    real=$candidate
+    [[ -z $seen_self ]] || break
+  fi
+done
+
+if [[ -z $real ]]; then
+  echo 'claude: command not found' >&2
+  exit 127
+fi
+
+# Without a terminal, this is usually a command that a session runs. A scope of
+# its own would take it out of that session's limit.
+if [[ ! -t 0 || ! -t 1 ]]; then
+  exec "$real" "$@"
+fi
+
+if ! systemctl --user --quiet is-active app.slice 2>/dev/null; then
+  echo "claude: cannot reach the systemd user manager; starting without session limits" >&2
+  exec "$real" "$@"
+fi
+
+# OOMPolicy=continue: at the limit, the kernel ends only the largest process,
+# such as a runaway test, and the session keeps running.
+exec systemd-run --user --scope --quiet --collect --slice=app-claude.slice --expand-environment=no \
+  -p MemoryMax=24G -p MemorySwapMax=2G -p OOMPolicy=continue -- "$real" "$@"

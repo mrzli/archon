@@ -1,0 +1,7 @@
+[Unit]
+Description=Claude Code sessions
+
+[Slice]
+# A priority rather than a cap, out of the default 100. Sessions slow down only
+# while other programs need the processor, and use all of it while it is free.
+CPUWeight=20

@@ -31,7 +31,8 @@ wait "$setup_pid" || setup_status=$?
 cat "$setup_log"
 (( setup_status == 0 ))
 
-mapfile -t home_shell_paths < <(find "$repo_root/data/home" -type f -name '*.sh' -print | sort)
+# Programs under .local/bin are run by name, so their file names have no ending.
+mapfile -t home_shell_paths < <(find "$repo_root/data/home" -type f \( -name '*.sh' -o -path '*/.local/bin/*' \) -print | sort)
 mapfile -t migration_paths < <(find "$repo_root/migrations" -type f -name '*.sh' -print | sort)
 bash_check_paths=("$repo_root/scripts/"*.sh "$repo_root/tests/"*.sh "$repo_root/components/wow-setup/"*.sh "${migration_paths[@]}"
   "${home_shell_paths[@]}")
