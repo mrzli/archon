@@ -58,7 +58,11 @@ module Archon
         failure = Shared.process_failure(result, 'bash')
         raise "#{name}: #{failure}" if failure
         record += [{ 'name' => name, 'finished_at' => now.call.iso8601 }]
-        Shared.write_json(path, record)
+        begin
+          Shared.write_json(path, record)
+        rescue StandardError => error
+          raise "#{name} succeeded but could not be recorded, so it will run again: #{error.message}"
+        end
       end
       puts "Ran #{names.length} #{names.length == 1 ? 'migration' : 'migrations'}."
       0
@@ -113,7 +117,7 @@ module Archon
       end
       names.sort.each do |name|
         next if dated_name?(name)
-        raise "#{File.join(directory, name)} needs a name that starts with its date, such as 2026-12-29-#{name}"
+        raise "#{File.join(directory, name)} needs a name such as YYYY-MM-DD-what-it-does.sh, starting with the date it was added"
       end
     rescue Errno::ENOENT
       []

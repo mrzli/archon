@@ -118,7 +118,7 @@ end
       [%w[migrate], %w[migrate status]].each do |arguments|
         result = run_archon(arguments)
         equal 1, result[:status]
-        assert result[:stderr].include?("#{File.join(migrations_directory(fixture), name)} needs a name that starts with its date"),
+        assert result[:stderr].include?("#{File.join(migrations_directory(fixture), name)} needs a name such as YYYY-MM-DD-what-it-does.sh"),
                result[:stderr]
       end
       equal [], ran(fixture)
@@ -159,7 +159,7 @@ test('a record that cannot be written keeps the earlier one') do
     begin
       result = run_archon(%w[migrate])
       equal 1, result[:status]
-      assert result[:stderr].include?('Migration failed: '), result[:stderr]
+      assert result[:stderr].include?("Migration failed: #{SECOND} succeeded but could not be recorded"), result[:stderr]
       equal earlier, File.read(record_path(fixture))
       equal ['migrations.json'], Dir.children(directory)
     ensure

@@ -72,8 +72,8 @@ A script in `migrations/`:
 - Is a `.sh` file named by the date it is added, which sets the order, such as
   `2026-12-29-uninstall-auto-import.sh`.
 - Is safe to run twice, and on a machine that never had the old state.
-- Is not edited once a machine may have run it, because that machine will not
-  run it again. Put a correction in a new file.
+- Is not edited or renamed once a machine may have run it. That machine will not
+  run an edit, and runs a renamed file again. Put a correction in a new file.
 
 The user runs migrations on each machine with `arc migrate`, and setup never
 runs them. Remove a migration once it has run on all machines.
