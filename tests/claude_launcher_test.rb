@@ -8,7 +8,7 @@ require 'tmpdir'
 
 SCRIPT = File.expand_path('../data/home/.local/bin/claude', __dir__)
 ARGUMENTS = ['two words', '$HOME', "it's", ''].freeze
-SCOPE_ARGUMENTS = %w[--user --scope --quiet --collect --slice=app-claude.slice --expand-environment=no
+SCOPE_ARGUMENTS = %w[--user --scope --quiet --collect --slice=app-graphical-claude.slice --expand-environment=no
                      -p MemoryMax=24G -p MemorySwapMax=2G -p OOMPolicy=continue --].freeze
 
 # Each fake claude records which one ran and its arguments.
