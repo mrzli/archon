@@ -60,7 +60,9 @@ module Archon
       session_id = session_id(home, info.fetch(:pid))
       # A session without a transcript has no conversation to resume.
       transcript = Dir.glob(File.join(home, '.claude', 'projects', '*', "#{session_id}.jsonl")).any?
-      [info.fetch(:argv).first, *(transcript ? ['--resume', session_id] : []), *options]
+      # The old process's first word is usually the program's full path, which skips the claude
+      # commands in PATH that set the session's limits and account.
+      ['claude', *(transcript ? ['--resume', session_id] : []), *options]
     end
 
     def session_id(home, pid)

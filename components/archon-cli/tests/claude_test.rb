@@ -23,7 +23,9 @@ def claude_terminals(home, count: 2, exit_after: 0, transcripts: true)
   terminals.define_singleton_method(:process_info) do |pane, _program, run:|
     state = states.fetch(pane[:id])
     state[:shell] ? { shell: true } :
-      { pid: state[:pid], argv: ['claude', '--continue', 'prompt', '--model', 'opus', '--add-dir', '/a b', '/c'],
+      # The installed claude command runs the program by its full path.
+      { pid: state[:pid],
+        argv: ['/usr/lib/claude-code/claude', '--continue', 'prompt', '--model', 'opus', '--add-dir', '/a b', '/c'],
         cwd: '/tmp/project with spaces; echo bad' }
   end
   terminals.define_singleton_method(:terminate) do |info, signal|
@@ -49,7 +51,7 @@ def restart_claude(home, terminals, wait: -> {})
   end
 end
 
-test('Claude resumes each recorded session in its pane and preserves launch options') do
+test('Claude resumes each recorded session in its pane through claude in PATH and preserves launch options') do
   fixture do |fixture|
     terminals, states = claude_terminals(fixture[:home])
     status, output, error = restart_claude(fixture[:home], terminals)
