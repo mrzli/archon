@@ -2,7 +2,8 @@
 
 A migration is a one-time script in the `migrations/` folder of the Archon
 checkout at `~/projects/personal/mrzli/archon`. It removes or converts something
-an earlier configuration left behind. Setup never runs migrations.
+an earlier configuration left behind. Setup never runs migrations. When it
+finishes, it says how many are waiting.
 
 ```bash
 archon migrate

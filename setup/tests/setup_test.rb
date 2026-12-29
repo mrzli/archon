@@ -545,4 +545,53 @@ check('Bash and the desktop session use the same rootless socket', :none) do |_r
   end
 end
 
+def write_migration(home, name, body = '')
+  directory = "#{home}/projects/personal/mrzli/archon/migrations"
+  FileUtils.mkdir_p(directory)
+  File.write("#{directory}/#{name}", body)
+end
+
+check('setup ends by saying that migrations wait, without running them', :full) do |repo, home, _bin, env|
+  write_migration(home, '2026-01-05-first.sh', "touch \"$HOME/migration-ran\"\n")
+  output, error, status = run_setup(repo, env)
+  assert status.success?, error
+  assert output.end_with?("\n1 migration is waiting. Run: arc migrate\n"), output
+  assert !File.exist?("#{home}/migration-ran")
+end
+
+check('setup counts the waiting migrations and says nothing when none wait', :cli) do |repo, home, _bin, env|
+  notice = lambda do
+    output, error, status = run_operation(repo, env, "report_waiting_migrations(home, ENV['XDG_STATE_HOME'])")
+    assert status.success?, error
+    assert error.empty?, error
+    output
+  end
+  assert notice.call == ''
+  %w[2026-01-05-first.sh 2026-02-01-second.sh].each { |name| write_migration(home, name) }
+  assert notice.call == "\n2 migrations are waiting. Run: arc migrate\n"
+  record = "#{home}/.local/state/archon/migrations.json"
+  FileUtils.mkdir_p(File.dirname(record))
+  finished = %w[2026-01-05-first.sh 2026-02-01-second.sh].map do |name|
+    { 'name' => name, 'finished_at' => '2026-03-04T05:06:07+01:00' }
+  end
+  File.write(record, JSON.generate(finished.take(1)))
+  assert notice.call == "\n1 migration is waiting. Run: arc migrate\n"
+  File.write(record, JSON.generate(finished))
+  assert notice.call == ''
+end
+
+check('a failure to find waiting migrations only warns', :cli) do |repo, home, _bin, env|
+  warns = lambda do |reason|
+    output, error, status = run_operation(repo, env, "report_waiting_migrations(home, ENV['XDG_STATE_HOME'])")
+    assert status.success?, error
+    assert output.empty?, output
+    assert error.start_with?('Could not check for waiting migrations: ') && error.include?(reason), error
+  end
+  write_migration(home, 'undated.sh')
+  warns.call('undated.sh')
+  # Ruby raises a ScriptError, not a StandardError, for code it cannot load.
+  File.write("#{repo}/components/archon-cli/lib/archon/commands/migrate/migrate.rb", "def broken(\n")
+  warns.call('migrate.rb')
+end
+
 report_checks

@@ -36,6 +36,19 @@ def setup
   reload_hyprland
 
   puts "\nSetup complete. Open a new terminal or run: source ~/.bashrc"
+  report_waiting_migrations(home, ENV['XDG_STATE_HOME'])
+end
+
+# Setup never runs migrations. It is finished at this point, so a failure here only warns.
+def report_waiting_migrations(home, state_home)
+  # Loaded here, so that code that cannot load is such a failure too.
+  require_relative '../components/archon-cli/lib/archon/commands/migrate/migrate'
+  count = Archon::Migrate.waiting(home: home, state_home: state_home).length
+  return if count.zero?
+
+  puts "\n#{count == 1 ? '1 migration is' : "#{count} migrations are"} waiting. Run: arc migrate"
+rescue StandardError, ScriptError => error
+  warn "Could not check for waiting migrations: #{error.message}"
 end
 
 def remove_unwanted_packages
