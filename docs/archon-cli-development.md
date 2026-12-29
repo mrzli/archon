@@ -26,7 +26,7 @@ Home-file installation does not touch the CLI directories, so a setup step that
 fails before CLI installation leaves the previous CLI working. Tests and contributor documentation are not
 installed. The installed commands need Ruby on `PATH` and the external tools
 used by their operations. Apart from commands that run scripts from the source
-checkout, such as `archon setup` and `archon migrate`, they do not depend on it.
+checkout, such as `archon setup` and `archon migrate run`, they do not depend on it.
 
 npm remains an external tool for `archon projects refresh-list`. CLI
 installation and tests do not require npm.

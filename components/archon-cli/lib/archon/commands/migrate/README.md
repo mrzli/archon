@@ -6,14 +6,14 @@ an earlier configuration left behind. Setup never runs migrations. When it
 finishes, it says how many are waiting.
 
 ```bash
-archon migrate
+archon migrate run
 archon migrate status
 
 # Short form
-arc migrate
+arc migrate run
 ```
 
-`archon migrate` runs each migration this machine has not run yet, in the order
+`archon migrate run` runs each migration this machine has not run yet, in the order
 of their file names. Migrations use this terminal, so they can print output and
 ask for a password. Each is recorded as soon as it succeeds. When one fails, or
 you interrupt it, the command stops, and the next run starts again with that one.

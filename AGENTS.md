@@ -75,7 +75,7 @@ A script in `migrations/`:
 - Is not edited or renamed once a machine may have run it. That machine will not
   run an edit, and runs a renamed file again. Put a correction in a new file.
 
-The user runs migrations on each machine with `arc migrate`, and setup never
+The user runs migrations on each machine with `arc migrate run`, and setup never
 runs them. Remove a migration once it has run on all machines.
 
 Setup must be convergent and repeat-safe. Running it again on a configured

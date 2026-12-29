@@ -71,7 +71,7 @@ test('__complete offers commands, short forms, options, and values for the word 
     end
     {
       [''] => %w[admin a agents g drives d help h migrate projects p setup workspaces w],
-      ['migrate', ''] => %w[status help],
+      ['migrate', ''] => %w[run status help],
       ['w'] => %w[workspaces w],
       ['-'] => %w[-h --help],
       ['w', ''] => %w[herdr h list tmux t visual-studio-code vsc help],

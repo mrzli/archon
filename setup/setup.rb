@@ -46,7 +46,7 @@ def report_waiting_migrations(home, state_home)
   count = Archon::Migrate.waiting(home: home, state_home: state_home).length
   return if count.zero?
 
-  puts "\n#{count == 1 ? '1 migration is' : "#{count} migrations are"} waiting. Run: arc migrate"
+  puts "\n#{count == 1 ? '1 migration is' : "#{count} migrations are"} waiting. Run: arc migrate run"
 rescue StandardError, ScriptError => error
   warn "Could not check for waiting migrations: #{error.message}"
 end

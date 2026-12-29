@@ -15,22 +15,24 @@ module Archon
     NAME_PATTERN = /\A(\d{4})-(\d{2})-(\d{2})-.+\.sh\z/
 
     COMMAND = {
-      name: 'migrate', summary: 'Run the migrations this machine has not run yet',
+      name: 'migrate', summary: 'Run or list one-time migrations',
       help: {
-        usage: ['archon migrate', 'archon migrate status'],
+        usage: ['archon migrate <run|status>'],
         description: <<~TEXT.chomp
-          Run each migration in ~/#{Shared::CHECKOUT}/migrations that this machine
-          has not run yet, in the order of their names. Stop at the first that fails.
+          Migrations are the one-time scripts in ~/#{Shared::CHECKOUT}/migrations.
+          They run in the order of their names, and a run stops at the first that fails.
         TEXT
       },
-      errors: { unknown: "Unknown migrate command: %<word>s\n\n%<help>s", arguments: "Unexpected argument: %<first>s\n\n%<help>s" },
+      errors: { missing: "Missing command.\n\n%<help>s", unknown: "Unknown migrate command: %<word>s\n\n%<help>s",
+                arguments: "Unexpected argument: %<first>s\n\n%<help>s" },
       entry: ->(arguments, _) { Migrate.run_migrate(arguments) },
-      run: ->(_, context) { Migrate.apply(**context) },
       commands: [
-        { name: 'help', hidden: true, kind: :help, target: true },
+        { name: 'run', summary: 'Run the migrations this machine has not run yet', help_words: CommandLine::HELP_FLAGS,
+          run: ->(_, context) { Migrate.apply(**context) } },
         { name: 'status', summary: 'List waiting and finished migrations without running any',
           help_words: CommandLine::HELP_FLAGS,
-          run: ->(_, context) { Migrate.show_status(**context.slice(:home, :state_home)) } }
+          run: ->(_, context) { Migrate.show_status(**context.slice(:home, :state_home)) } },
+        { name: 'help', hidden: true, kind: :help, target: true }
       ]
     }.freeze
 

@@ -555,7 +555,7 @@ check('setup ends by saying that migrations wait, without running them', :full) 
   write_migration(home, '2026-01-05-first.sh', "touch \"$HOME/migration-ran\"\n")
   output, error, status = run_setup(repo, env)
   assert status.success?, error
-  assert output.end_with?("\n1 migration is waiting. Run: arc migrate\n"), output
+  assert output.end_with?("\n1 migration is waiting. Run: arc migrate run\n"), output
   assert !File.exist?("#{home}/migration-ran")
 end
 
@@ -568,14 +568,14 @@ check('setup counts the waiting migrations and says nothing when none wait', :cl
   end
   assert notice.call == ''
   %w[2026-01-05-first.sh 2026-02-01-second.sh].each { |name| write_migration(home, name) }
-  assert notice.call == "\n2 migrations are waiting. Run: arc migrate\n"
+  assert notice.call == "\n2 migrations are waiting. Run: arc migrate run\n"
   record = "#{home}/.local/state/archon/migrations.json"
   FileUtils.mkdir_p(File.dirname(record))
   finished = %w[2026-01-05-first.sh 2026-02-01-second.sh].map do |name|
     { 'name' => name, 'finished_at' => '2026-03-04T05:06:07+01:00' }
   end
   File.write(record, JSON.generate(finished.take(1)))
-  assert notice.call == "\n1 migration is waiting. Run: arc migrate\n"
+  assert notice.call == "\n1 migration is waiting. Run: arc migrate run\n"
   File.write(record, JSON.generate(finished))
   assert notice.call == ''
 end

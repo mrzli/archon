@@ -18,8 +18,7 @@ module Archon
   #               %<help>s places the help text. A node without a template uses its
   #               nearest ancestor's.
   #   commands:   subcommands, which make the node a group. A group shows its help
-  #               when HELP_WORDS holds its only word. A group with run performs it
-  #               when it gets no word.
+  #               when HELP_WORDS holds its only word.
   #   kind:       :help makes the node show help for its parent; with target: true it
   #               takes one visible sibling and shows that sibling's help instead.
   #   options:    a command's options: names, summary, and for an option that takes a
@@ -70,7 +69,6 @@ module Archon
         node = path.last
         return { node: node, arguments: words } if node[:entry] && path.length > 1
         break unless node[:commands]
-        break if words.empty? && node[:run]
         return { output: help_text(help_owner(path)) } if words.length == 1 && HELP_WORDS.include?(words.first)
         return usage_error(path, :missing) if words.empty?
         child = find_child(node, words.first)

@@ -32,13 +32,13 @@ test('migrate runs waiting migrations once in name order, with the terminal it w
     migration(fixture, THIRD)
     migration(fixture, FIRST, 'read -r answer; echo "answered $answer"; echo "a warning" >&2')
     migration(fixture, SECOND)
-    output, error, status = Open3.capture3(RbConfig.ruby, ARCHON, 'migrate', stdin_data: "yes\n")
+    output, error, status = Open3.capture3(RbConfig.ruby, ARCHON, 'migrate', 'run', stdin_data: "yes\n")
     equal 0, status.exitstatus
     equal "Running #{FIRST}\nanswered yes\nRunning #{SECOND}\nRunning #{THIRD}\nRan 3 migrations.\n", output
     equal "a warning\n", error
     equal [FIRST, SECOND, THIRD], recorded(fixture)
 
-    result = run_archon(%w[migrate])
+    result = run_archon(%w[migrate run])
     equal [0, "No migrations are waiting.\n", ''], result.values_at(:status, :stdout, :stderr)
     equal [FIRST, SECOND, THIRD], ran(fixture)
   end
@@ -50,7 +50,7 @@ test('a failed migration stops the run, and the next run starts again with it') 
     # Fails until ~/fixed exists, and shows what was recorded before it started.
     migration(fixture, SECOND, "cp \"#{record_path(fixture)}\" \"$HOME/record-before-second\"\n[[ -e $HOME/fixed ]] || exit 3")
     migration(fixture, THIRD)
-    result = run_archon(%w[migrate])
+    result = run_archon(%w[migrate run])
     equal 1, result[:status]
     equal "Migration failed: #{SECOND}: bash exited with status 3\n", result[:stderr]
     equal [FIRST, SECOND], ran(fixture)
@@ -58,7 +58,7 @@ test('a failed migration stops the run, and the next run starts again with it') 
     equal [FIRST], JSON.parse(File.read(File.join(fixture[:home], 'record-before-second'))).map { |entry| entry['name'] }
 
     File.write(File.join(fixture[:home], 'fixed'), '')
-    equal 0, run_archon(%w[migrate])[:status]
+    equal 0, run_archon(%w[migrate run])[:status]
     equal [FIRST, SECOND, SECOND, THIRD], ran(fixture)
     equal [FIRST, SECOND, THIRD], recorded(fixture)
   end
@@ -69,7 +69,7 @@ test('status lists waiting and finished migrations with their times and runs not
     home, state_home = fixture[:home], ENV['XDG_STATE_HOME']
     migration(fixture, FIRST)
     now = -> { Time.new(2026, 3, 4, 5, 6, 7, '+01:00') }
-    status, = capture { Archon::Migrate.run_migrate([], home: home, state_home: state_home, now: now) }
+    status, = capture { Archon::Migrate.run_migrate(['run'], home: home, state_home: state_home, now: now) }
     equal 0, status
     equal [{ 'name' => FIRST, 'finished_at' => '2026-03-04T05:06:07+01:00' }], JSON.parse(File.read(record_path(fixture)))
 
@@ -84,11 +84,11 @@ end
 test('a deleted migration keeps its record, which status leaves out') do
   fixture do |fixture|
     migration(fixture, FIRST)
-    equal 0, run_archon(%w[migrate])[:status]
+    equal 0, run_archon(%w[migrate run])[:status]
     File.delete(File.join(migrations_directory(fixture), FIRST))
     equal "No migrations are waiting.\n", run_archon(%w[migrate status])[:stdout]
     migration(fixture, SECOND)
-    equal 0, run_archon(%w[migrate])[:status]
+    equal 0, run_archon(%w[migrate run])[:status]
     equal [FIRST, SECOND], recorded(fixture)
     assert !run_archon(%w[migrate status])[:stdout].include?(FIRST)
   end
@@ -101,7 +101,7 @@ test('a missing folder, or one without scripts, has nothing waiting') do
         FileUtils.mkdir_p(migrations_directory(fixture))
         File.write(File.join(migrations_directory(fixture), file), '')
       end
-      [%w[migrate], %w[migrate status]].each do |arguments|
+      [%w[migrate run], %w[migrate status]].each do |arguments|
         result = run_archon(arguments)
         equal [0, "No migrations are waiting.\n", ''], result.values_at(:status, :stdout, :stderr)
       end
@@ -115,7 +115,7 @@ end
     fixture do |fixture|
       migration(fixture, FIRST)
       migration(fixture, name)
-      [%w[migrate], %w[migrate status]].each do |arguments|
+      [%w[migrate run], %w[migrate status]].each do |arguments|
         result = run_archon(arguments)
         equal 1, result[:status]
         assert result[:stderr].include?("#{File.join(migrations_directory(fixture), name)} needs a name such as YYYY-MM-DD-what-it-does.sh"),
@@ -138,7 +138,7 @@ end
       migration(fixture, FIRST)
       FileUtils.mkdir_p(File.dirname(record_path(fixture)))
       File.write(record_path(fixture), content)
-      [%w[migrate], %w[migrate status]].each do |arguments|
+      [%w[migrate run], %w[migrate status]].each do |arguments|
         result = run_archon(arguments)
         equal 1, result[:status]
         assert result[:stderr].include?("Unreadable migration record #{record_path(fixture)}"), result[:stderr]
@@ -152,12 +152,12 @@ end
 test('a record that cannot be written keeps the earlier one') do
   fixture do |fixture|
     migration(fixture, FIRST)
-    equal 0, run_archon(%w[migrate])[:status]
+    equal 0, run_archon(%w[migrate run])[:status]
     earlier = File.read(record_path(fixture))
     directory = File.dirname(record_path(fixture))
     migration(fixture, SECOND, "chmod 500 \"#{directory}\"")
     begin
-      result = run_archon(%w[migrate])
+      result = run_archon(%w[migrate run])
       equal 1, result[:status]
       assert result[:stderr].include?("Migration failed: #{SECOND} succeeded but could not be recorded"), result[:stderr]
       equal earlier, File.read(record_path(fixture))
@@ -172,9 +172,9 @@ test('the record is under XDG_STATE_HOME, or ~/.local/state without it') do
   fixture do |fixture|
     migration(fixture, FIRST)
     elsewhere = File.join(fixture[:root], 'state')
-    equal 0, run_archon(%w[migrate], 'XDG_STATE_HOME' => elsewhere)[:status]
+    equal 0, run_archon(%w[migrate run], 'XDG_STATE_HOME' => elsewhere)[:status]
     assert File.file?(File.join(elsewhere, 'archon/migrations.json'))
-    equal 0, run_archon(%w[migrate], 'XDG_STATE_HOME' => nil)[:status]
+    equal 0, run_archon(%w[migrate run], 'XDG_STATE_HOME' => nil)[:status]
     equal [FIRST], recorded(fixture)
   end
 end
@@ -185,7 +185,7 @@ test('Ctrl+C during a migration leaves it waiting and keeps the finished ones') 
     migration(fixture, SECOND, 'touch "$HOME/started"; sleep 30')
     log = File.join(fixture[:root], 'log')
     # A test run in the background ignores SIGINT, which the command would inherit.
-    pid = Process.spawn(RbConfig.ruby, '-e', 'trap("INT", "DEFAULT"); exec(*ARGV)', RbConfig.ruby, ARCHON, 'migrate',
+    pid = Process.spawn(RbConfig.ruby, '-e', 'trap("INT", "DEFAULT"); exec(*ARGV)', RbConfig.ruby, ARCHON, 'migrate', 'run',
                         pgroup: true, %i[out err] => log)
     status = nil
     begin
@@ -210,7 +210,7 @@ test('Ctrl+C during a migration leaves it waiting and keeps the finished ones') 
   end
 end
 
-[%w[migrate unknown], %w[migrate status extra], %w[migrate help extra]].each do |arguments|
+[%w[migrate unknown], %w[migrate run extra], %w[migrate status extra], %w[migrate help extra]].each do |arguments|
   test("usage error: #{arguments.join(' ')}") do
     fixture do |fixture|
       migration(fixture, FIRST)
@@ -225,11 +225,21 @@ end
 test('migrate help runs nothing') do
   fixture do |fixture|
     migration(fixture, FIRST)
-    [%w[migrate --help], %w[migrate help], %w[migrate status -h], %w[migrate help status]].each do |arguments|
+    [%w[migrate --help], %w[migrate help], %w[migrate run --help], %w[migrate status -h], %w[migrate help run]].each do |arguments|
       result = run_archon(arguments)
       equal 0, result[:status]
       assert result[:stdout].start_with?('Usage: archon migrate'), result[:stdout]
     end
+    equal [], ran(fixture)
+  end
+end
+
+test('migrate without a subcommand shows its help and runs nothing') do
+  fixture do |fixture|
+    migration(fixture, FIRST)
+    result = run_archon(['migrate'])
+    equal 2, result[:status]
+    assert result[:stderr].start_with?("Missing command.\n\nUsage: archon migrate <run|status>\n"), result[:stderr]
     equal [], ran(fixture)
   end
 end

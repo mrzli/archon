@@ -28,7 +28,7 @@ archon admin github ssh <create|test>
 archon admin voice <start|stop>
 archon agents <reload|restart>
 archon drives <eject|list>
-archon migrate [status]
+archon migrate <run|status>
 archon projects <command> [options]
 archon setup
 archon workspaces herdr <kill|restart|start|stop> [options]
@@ -65,7 +65,7 @@ Workspace lifecycle commands require a backend: `herdr` (alias `h`), `tmux`
 `~/projects/personal/mrzli/archon`, from any directory. To restart running agent
 sessions afterwards as well, use `archon agents reload`.
 
-`archon migrate` runs the one-time migrations this machine has not run yet, and
+`archon migrate run` runs the one-time migrations this machine has not run yet, and
 `archon migrate status` lists them.
 
 Commands use these exit statuses:
