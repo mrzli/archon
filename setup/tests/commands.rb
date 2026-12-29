@@ -121,6 +121,8 @@ when 'sudo'
     File.write("#{state}/voice-variant", 'whisper-vulkan')
   elsif ARGV.first == 'touch'
     FileUtils.touch(File.join(state, File.basename(ARGV.last)))
+  elsif ARGV.first == 'install'
+    FileUtils.cp(ARGV[-2], ARGV[-1])
   elsif ARGV.first == 'loginctl'
     File.write("#{state}/linger", 'yes')
   elsif ARGV.first == 'systemctl'

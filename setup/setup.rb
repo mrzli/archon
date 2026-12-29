@@ -3,12 +3,15 @@ require 'json'
 require_relative 'helpers'
 require_relative 'docker'
 require_relative 'codex'
+require_relative 'laptop_power_limit'
 
-def setup
+def setup(product_version_file:, udev_rules_dir:)
   return unless parse_options
 
   repo_root = File.expand_path('..', __dir__)
   home = ENV.fetch('HOME')
+  # A computer without the file is not a model that any step looks for.
+  product_version = File.file?(product_version_file) ? File.read(product_version_file).strip : ''
 
   remove_unwanted_packages
   remove_superwhisper
@@ -26,6 +29,7 @@ def setup
   link_agent_instructions
   configure_voice_ai
   configure_rootless_docker(home)
+  configure_laptop_power_limit(repo_root, product_version: product_version, udev_rules_dir: udev_rules_dir)
   install_archon_cli(repo_root, home)
   install_user_skills(home)
   configure_codex

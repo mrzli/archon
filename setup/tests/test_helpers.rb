@@ -12,6 +12,7 @@ FIXTURE_COMMANDS = {
   docker: %w[omarchy pacman id cat test sudo curl docker systemctl loginctl],
   files: %w[rsync],
   hyprland: %w[hyprctl],
+  laptop: %w[sudo systemctl],
   skills: %w[git],
   tools: %w[omarchy pacman mise rails uv node bun zls pnpm go claude setsid],
   voice: %w[omarchy pacman voxtype sudo systemctl]
@@ -50,7 +51,7 @@ def fixture(area)
     FileUtils.cp("#{REPO_ROOT}/setup.sh", repo)
     FileUtils.cp(Dir["#{REPO_ROOT}/setup/*.rb"], "#{repo}/setup")
     areas = area == :full ? FIXTURE_COMMANDS.keys : area == :none ? [] : [area]
-    (areas & %i[cli docker files tools voice]).each { |name| send("prepare_#{name}", repo, home, root) }
+    (areas & %i[cli docker files laptop tools voice]).each { |name| send("prepare_#{name}", repo, home, root) }
     stub = "#!#{RbConfig.ruby}\n#{File.read(File.join(__dir__, 'commands.rb'))}"
     commands = areas.flat_map { |name| FIXTURE_COMMANDS.fetch(name) }.uniq
     commands << 'code' if area == :full
@@ -96,6 +97,13 @@ def prepare_files(repo, home, _root)
   File.write("#{home}/.config/hypr/hyprland.lua", "-- existing user configuration\n")
 end
 
+def prepare_laptop(repo, _home, root)
+  FileUtils.mkdir_p(["#{repo}/data", "#{root}/udev-rules"])
+  FileUtils.cp_r("#{REPO_ROOT}/data/system", "#{repo}/data/")
+  # thermald as Omarchy installs it.
+  %w[is-enabled is-active].each { |property| File.write("#{root}/#{property}", 'yes') }
+end
+
 def prepare_tools(repo, _home, root)
   mise_tools = %w[ruby python node bun zig zls pnpm go].to_h do |tool|
     [tool, [{ 'version' => '1.0', 'installed' => true }]]
@@ -115,8 +123,15 @@ def prepare_voice(_repo, _home, root)
   }))
 end
 
-def run_setup(repo, env, *arguments)
+def run_main(repo, env, *arguments)
   Open3.capture3(env, RbConfig.ruby, "#{repo}/setup/main.rb", *arguments)
+end
+
+# The whole setup, reading the model and writing the udev rule inside the fixture instead of /sys and /etc.
+def run_setup(repo, env)
+  root = env.fetch('SYSTEM_FIXTURE')
+  call = "setup(product_version_file: #{"#{root}/product_version".inspect}, udev_rules_dir: #{"#{root}/udev-rules".inspect})"
+  Open3.capture3(env, RbConfig.ruby, '-r', "#{repo}/setup/setup.rb", '-e', call)
 end
 
 def run_operation(repo, env, operation)

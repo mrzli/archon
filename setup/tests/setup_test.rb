@@ -103,10 +103,10 @@ check('Hyprland reload fails on configuration errors and is skipped outside a se
 end
 
 check('help and invalid arguments do not provision', :none) do |repo, _home, _bin, env|
-  assert run_setup(repo, env, '--help').last.success?
-  assert run_setup(repo, env, '--unknown').last.exitstatus == 2
+  assert run_main(repo, env, '--help').last.success?
+  assert run_main(repo, env, '--unknown').last.exitstatus == 2
   %w[-d --rootless-docker --delete-managed-home-dirs].each do |option|
-    assert run_setup(repo, env, option).last.exitstatus == 2
+    assert run_main(repo, env, option).last.exitstatus == 2
   end
   assert commands(env).empty?
 end
@@ -543,6 +543,78 @@ check('Bash and the desktop session use the same rootless socket', :none) do |_r
     assert status.success?, error
     assert output == 'unix:///run/user/1000/docker.sock'
   end
+end
+
+LAPTOP = 'Legion Pro 7 16IAX10H'
+RULE = '90-archon-laptop-power-limit.rules'
+
+def configure_laptop(repo, env, product_version: LAPTOP)
+  rules = "#{env.fetch('SYSTEM_FIXTURE')}/udev-rules"
+  operation = "configure_laptop_power_limit(repo, product_version: #{product_version.inspect}, udev_rules_dir: #{rules.inspect})"
+  _, error, status = run_operation(repo, env, operation)
+  assert status.success?, error
+end
+
+def sudo_calls(env)
+  commands(env).select { |args| args.first == 'sudo' }
+end
+
+def apply_rule_calls(repo, env)
+  [['sudo', 'install', '-m', '644', "#{repo}/data/system/etc/udev/rules.d/#{RULE}",
+    "#{env.fetch('SYSTEM_FIXTURE')}/udev-rules/#{RULE}"],
+   %w[sudo udevadm control --reload],
+   %w[sudo udevadm trigger --settle /sys/class/powercap/intel-rapl-mmio:0]]
+end
+
+DISABLE_THERMALD = %w[sudo systemctl disable --now thermald.service].freeze
+
+check('the laptop gets the power limit rule after thermald stops, and a second run needs no sudo', :laptop) do |repo, _home, _bin, env|
+  configure_laptop(repo, env)
+  assert sudo_calls(env) == [DISABLE_THERMALD, *apply_rule_calls(repo, env)]
+  assert File.read("#{env.fetch('SYSTEM_FIXTURE')}/udev-rules/#{RULE}") == File.read("#{repo}/data/system/etc/udev/rules.d/#{RULE}")
+  first_run_count = commands(env).length
+  configure_laptop(repo, env)
+  assert commands(env).drop(first_run_count).none? { |args| args.first == 'sudo' }
+end
+
+check('a different installed power limit rule is replaced and applied', :laptop) do |repo, _home, _bin, env|
+  state = env.fetch('SYSTEM_FIXTURE')
+  %w[is-enabled is-active].each { |property| File.write("#{state}/#{property}", 'no') }
+  File.write("#{state}/udev-rules/#{RULE}", "# old rule\n")
+  configure_laptop(repo, env)
+  assert sudo_calls(env) == apply_rule_calls(repo, env)
+  assert File.read("#{state}/udev-rules/#{RULE}") == File.read("#{repo}/data/system/etc/udev/rules.d/#{RULE}")
+end
+
+check('thermald that is only enabled or only running is disabled', :laptop) do |repo, _home, _bin, env|
+  state = env.fetch('SYSTEM_FIXTURE')
+  configure_laptop(repo, env)
+  %w[is-enabled is-active].each do |property|
+    File.write("#{state}/#{property}", 'yes')
+    before = sudo_calls(env).length
+    configure_laptop(repo, env)
+    assert sudo_calls(env).drop(before) == [DISABLE_THERMALD], property
+  end
+end
+
+check('the laptop without thermald only gets the power limit rule', :laptop) do |repo, _home, _bin, env|
+  # systemctl fails both checks for a unit that does not exist.
+  %w[is-enabled is-active].each { |property| File.write("#{env.fetch('SYSTEM_FIXTURE')}/#{property}", 'not-found') }
+  configure_laptop(repo, env)
+  assert sudo_calls(env) == apply_rule_calls(repo, env)
+end
+
+check('another model keeps its power limits and thermald', :laptop) do |repo, _home, _bin, env|
+  configure_laptop(repo, env, product_version: 'XPS 14 9440')
+  assert commands(env).empty?
+  assert Dir.empty?("#{env.fetch('SYSTEM_FIXTURE')}/udev-rules")
+end
+
+check('setup reads the model and configures the laptop', :full) do |repo, _home, _bin, env|
+  File.write("#{env.fetch('SYSTEM_FIXTURE')}/product_version", "#{LAPTOP}\n")
+  _, error, status = run_setup(repo, env)
+  assert status.success?, error
+  assert apply_rule_calls(repo, env).all? { |call| commands(env).include?(call) }
 end
 
 def write_migration(home, name, body = '')

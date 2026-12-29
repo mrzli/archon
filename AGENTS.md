@@ -10,6 +10,7 @@ add cross-platform abstractions.
   installing a new machine.
 - `data/home/` mirrors files that setup copies into the user's home directory
   ([AGENTS.md](data/AGENTS.md)).
+- `data/system/` mirrors files that setup copies outside the home directory.
 - `components/archon-cli/` is the `archon` command-line program
   ([AGENTS.md](components/archon-cli/AGENTS.md)). Read
   [its development guide](docs/archon-cli-development.md) before changing it.
@@ -103,8 +104,8 @@ When adding a setup step:
 Choose the checks by the kind of change:
 
 - **Documentation only:** `git diff --check`.
-- **Configuration under `data/home/`:** the file's own syntax or configuration
-  validation, without installing it into the real home directory, and
+- **Configuration under `data/home/` or `data/system/`:** the file's own syntax
+  or configuration validation, without installing it on the real system, and
   `git diff --check`.
 - **Code,** including setup, components, tests, migrations, `scripts/`, and
   shell scripts under `data/home/`: `bash tests/test.sh`, which also runs the

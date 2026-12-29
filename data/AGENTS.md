@@ -1,3 +1,8 @@
+# System Files
+
+Setup does not copy `system/` as a whole. Give each file there its own setup
+step, which uses `sudo` only when the installed file is missing or different.
+
 # VS Code Settings
 
 In `home/.config/Code/User/settings.json`, order general top-level settings

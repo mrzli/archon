@@ -1,0 +1,6 @@
+# Installed by Archon's setup. See docs/laptop-power-limit.md in the Archon repository.
+# Sets the processor's power limits, in microwatts, when the powercap zone appears:
+# 90 W for long load and 120 W for short bursts, on this laptop model only.
+ACTION=="add|change", SUBSYSTEM=="powercap", KERNEL=="intel-rapl-mmio:0", \
+  PROGRAM=="/usr/bin/cat /sys/class/dmi/id/product_version", RESULT=="Legion Pro 7 16IAX10H", \
+  ATTR{constraint_0_power_limit_uw}="90000000", ATTR{constraint_1_power_limit_uw}="120000000"
