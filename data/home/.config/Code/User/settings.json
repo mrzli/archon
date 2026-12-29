@@ -16,6 +16,12 @@
   "explorer.confirmDelete": false,
   "explorer.confirmDragAndDrop": false,
   "files.autoSave": "afterDelay",
+  "files.exclude": {
+    "**/.claude/worktrees": true
+  },
+  "files.watcherExclude": {
+    "**/.claude/worktrees/**": true
+  },
   "git.addAICoAuthor": "off",
   "git.confirmSync": false,
   "github.copilot.enable": {
@@ -27,6 +33,9 @@
     "shellscript": true,
   },
   "github.copilot.nextEditSuggestions.enabled": true,
+  "search.exclude": {
+    "**/.claude/worktrees": true
+  },
   "security.workspace.trust.startupPrompt": "once",
   "tailwindCSS.classFunctions": ["cva", "cn"],
   "terminal.integrated.defaultProfile.linux": "bash",
