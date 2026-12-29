@@ -52,7 +52,7 @@ ended the terminal with every Claude session in it.
   cause anything to be ended. Codex is left for later (backlog 12).
 - Model: Sonnet. It spans several units, and the design settles its questions.
 - Footprint: `data/home/.local/bin/claude`,
-  `data/home/.config/systemd/user/app-graphical-claude.slice`,
+  `data/home/.config/systemd/user/app-claude.slice`,
   `components/archon-cli/lib/archon/commands/agents/claude.rb` and its tests,
   `setup/setup.rb` and its tests, `tests/`, `docs/`, and backlog 11.
 - Depends on: nothing that is not integrated.
@@ -89,5 +89,7 @@ ended the terminal with every Claude session in it.
   question open.
 - Footprint: a new command in `components/archon-cli/`, its tests and README,
   `migrations/`, `setup/setup.rb` and its tests, `AGENTS.md`, and `docs/`.
-- Depends on: 3, since both change `setup/setup.rb` and its tests.
-- Status: agreed.
+- Depends on: the setup change of item 3. It starts from 44e117b, on the
+  branch of item 3, whose remaining work does not touch the same files.
+- Status: in progress.
+- Started: 2026-12-29 08:30.
