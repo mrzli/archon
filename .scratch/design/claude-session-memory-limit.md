@@ -1,17 +1,18 @@
-# A memory limit for each Claude Code session
+# A memory limit and a processor priority for Claude Code sessions
 
-Proposed on 2026-12-29, not agreed yet. The user agreed to the limit itself:
+Agreed on 2026-12-29. The memory limit is
 24 GB for each interactive session, with all its subagents and their commands
-together. Item 3 of `.scratch/delivery/memory-limits.md` waits on this design.
+together. All sessions share one lower processor priority. Item 3 of
+`.scratch/delivery/memory-limits.md` builds it.
 
-## Proposal
+## Design
 
 A small Bash script, `data/home/.local/bin/claude`, starts the next `claude` in
 `PATH`. `~/.local/bin` comes before `/usr/bin`, so Omarchy's account dispatcher
 finds the script first and runs it.
 
 - With a terminal on standard input and output, the script starts Claude Code
-  through `systemd-run --user --scope --collect --slice=app.slice
+  through `systemd-run --user --scope --collect --slice=app-claude.slice
   --expand-environment=no`, with `MemoryMax=24G`, `MemorySwapMax=2G`, and
   `OOMPolicy=continue`.
 - Without a terminal, such as `claude -p` run by an agent or `claude plugin` run
@@ -25,7 +26,12 @@ old process's command line, `/usr/lib/claude-code/claude`. That skips the
 script, and already skips Omarchy's account dispatcher. It will use `claude`
 instead.
 
-`CPUQuota` or `CPUWeight` (backlog 11) can be added as one more property.
+A unit file, `data/home/.config/systemd/user/app-claude.slice`, sets
+`CPUWeight=20` for the group that holds all session scopes. The default is 100.
+The weight counts only while programs compete for the processor. Sessions then
+run more slowly, but always get a share, and nothing is ended. While the
+processor has free threads, sessions use all of them. Being one group, several
+busy sessions share one low priority.
 
 ## Evidence
 
@@ -37,6 +43,8 @@ Tried with small limits on systemd 262:
 - `systemd-run --scope` keeps the process ID, so the shell and the restart
   command see the same process as before.
 - The dispatcher runs a `claude` that comes earlier in `PATH` than `/usr/bin`.
+- With `CPUWeight=20` against the default on one thread, the process with the
+  lower weight got 0.86 s of 4 s and the other 3.37 s. Alone, it got 3.98 s.
 - Starting a scope takes about 20 ms.
 
 ## Rejected
@@ -49,6 +57,9 @@ Tried with small limits on systemd 262:
 - No swap limit: a runaway session could fill the 8 GB of swap that all programs
   share. No swap at all: idle sessions could not be moved out of memory.
 
+- `CPUQuota=2000%` for each session: slows agents down while the processor is
+  free, and two busy sessions can still fill it.
+
 ## Risks
 
 - When the memory goes to many small processes, the largest process may be Claude
@@ -57,7 +68,5 @@ Tried with small limits on systemd 262:
   back.
 - Claude Code's own installer also uses `~/.local/bin/claude`. Omarchy installs
   the `claude-code` package instead, which turns self-updates off.
-
-## Open
-
-- Whether Codex sessions get the same limit.
+- Chromium moves itself into a scope of its own, so neither limit covers the
+  headless browsers of tests.

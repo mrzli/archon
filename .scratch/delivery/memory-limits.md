@@ -45,9 +45,16 @@ ended the terminal with every Claude session in it.
   review found nothing, so there were no fix rounds. The implementer's first run
   of the required checks passed.
 
-## 3. A memory limit of 24 GB for each Claude Code session
+## 3. A memory limit and a processor priority for each Claude Code session
 
-- Decision: the limit is agreed, its design is not. The design is being worked
-  out in the main session. Not ready.
-- Status: blocked until the user agrees to the design in
-  `.scratch/design/claude-session-memory-limit.md`.
+- Decision: as in `.scratch/design/claude-session-memory-limit.md`, which the
+  user agreed to on 2026-12-29. The processor must only be slowed down, never
+  cause anything to be ended. Codex is left for later (backlog 12).
+- Model: Sonnet. It spans several units, and the design settles its questions.
+- Footprint: `data/home/.local/bin/claude`,
+  `data/home/.config/systemd/user/app-claude.slice`,
+  `components/archon-cli/lib/archon/commands/agents/claude.rb` and its tests,
+  `tests/`, `docs/`, and backlog 11.
+- Depends on: nothing that is not integrated.
+- Status: in progress.
+- Started: 2026-12-29 08:17.
