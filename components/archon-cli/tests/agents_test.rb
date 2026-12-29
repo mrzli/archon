@@ -44,7 +44,7 @@ end
 test('archon g reload runs setup from the Archon checkout, then the installed agents restart') do
   fixture do |fixture|
     log = File.join(fixture[:root], 'log')
-    write_executable(File.join(fixture[:home], Archon::Setup::REPOSITORY, 'setup.sh'), "#!/bin/sh\necho setup >> '#{log}'\n")
+    write_executable(File.join(fixture[:home], Archon::Shared::CHECKOUT, 'setup.sh'), "#!/bin/sh\necho setup >> '#{log}'\n")
     write_executable(File.join(fixture[:bin], 'archon'), "#!/bin/sh\necho \"archon $*\" >> '#{log}'\n")
     result = run_archon(%w[g reload])
     equal 0, result[:status]

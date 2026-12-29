@@ -2,6 +2,7 @@ require 'fileutils'
 require 'json'
 require 'tempfile'
 require_relative 'project_picker'
+require_relative '../../shared/paths'
 require_relative '../../shared/process'
 
 module Archon
@@ -27,12 +28,8 @@ module Archon
          .select { |path| !File.basename(path).start_with?('.') || Shared.path_exists?(File.join(path, '.git')) }
     end
 
-    def state_directory(home:, state_home:)
-      File.join(state_home.to_s.empty? ? File.join(home, '.local/state') : state_home, 'archon')
-    end
-
     def selection_path(backend, home:, state_home:)
-      File.join(state_directory(home: home, state_home: state_home), 'workspaces', "#{backend}.json")
+      File.join(Shared.state_directory(home: home, state_home: state_home), 'workspaces', "#{backend}.json")
     end
 
     def load_selection(path, workspace: false)

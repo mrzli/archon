@@ -1,18 +1,17 @@
 require_relative '../../shared/command_line'
+require_relative '../../shared/paths'
 require_relative '../../shared/process'
 
 module Archon
   module Setup
     extend self
 
-    # The Archon checkout that setup runs from, relative to the home directory.
-    REPOSITORY = 'projects/personal/mrzli/archon'
     COMMAND = {
       name: 'setup', summary: 'Run Archon setup from any directory',
       help: {
         usage: ['archon setup'],
         description: <<~TEXT.chomp
-          Run Archon setup from ~/#{REPOSITORY}. Works from any directory.
+          Run Archon setup from ~/#{Shared::CHECKOUT}. Works from any directory.
           Running agent sessions keep their configuration; use archon agents reload to restart them as well.
         TEXT
       },
@@ -27,7 +26,7 @@ module Archon
     end
 
     def setup(home:, run:)
-      script = File.join(home, REPOSITORY, 'setup.sh')
+      script = File.join(home, Shared::CHECKOUT, 'setup.sh')
       raise "Archon setup not found: #{script}" unless File.file?(script)
       result = run.call(script, [], stdio: :inherit)
       raise result[:error] if result[:error]

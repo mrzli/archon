@@ -18,7 +18,7 @@ module Archon
       return parsed[:status] if parsed.key?(:status)
       action = parsed[:action]
       inside_herdr = environment['HERDR_ENV'] == '1'
-      state_directory = WorkspaceProjects.state_directory(home: home, state_home: state_home)
+      state_directory = Shared.state_directory(home: home, state_home: state_home)
       state_path = WorkspaceProjects.selection_path('herdr', home: home, state_home: state_home)
       return stop_detached.call(arguments, state_directory) if %w[kill restart stop].include?(action) && inside_herdr
       return kill_all_sessions(capture, state_path: state_path) if action == 'kill'

@@ -18,7 +18,7 @@ module Archon
       return parsed[:status] if parsed.key?(:status)
       action = parsed[:action]
       inside_tmux = !environment['TMUX'].to_s.empty?
-      state_directory = WorkspaceProjects.state_directory(home: home, state_home: state_home)
+      state_directory = Shared.state_directory(home: home, state_home: state_home)
       return stop_detached.call(arguments, state_directory) if %w[kill restart stop].include?(action) && inside_tmux
       return kill_server(capture) if action == 'kill'
       marker = Workspaces.restart_marker(state_directory, 'tmux')
