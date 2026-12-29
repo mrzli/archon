@@ -36,4 +36,5 @@ ended the terminal with every Claude session in it.
 
 - Decision: the limit is agreed, its design is not. The design is being worked
   out in the main session. Not ready.
-- Status: blocked on the design.
+- Status: blocked until the user agrees to the design in
+  `.scratch/design/claude-session-memory-limit.md`.
