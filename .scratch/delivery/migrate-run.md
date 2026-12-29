@@ -13,5 +13,11 @@
 - Footprint: `components/archon-cli/`, `setup/setup.rb` and its tests,
   `AGENTS.md`, `README.md`, and `docs/archon-cli-development.md`.
 - Depends on: nothing.
-- Status: in progress.
-- Started: 2026-12-29 09:03.
+- Status: integrated.
+- Commits: 0f9fd9a.
+- Times: started 2026-12-29 09:03, integrated 2026-12-29 09:09, 6 min. The
+  implementer ran 268 s.
+- Measurements: implementer Opus 5.6 (fork), 268,078 tokens, no restarts. The
+  review found nothing, so there were no fix rounds. The first run of the
+  required checks failed in an unrelated Ctrl+C test under heavy load, and the
+  second passed.
