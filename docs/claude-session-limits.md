@@ -67,7 +67,8 @@ A cap such as `CPUQuota` would slow agents down while the processor is free.
   processor busy.
 - `omarchy install ai cli claude` takes the script for an installed Claude Code,
   so it does not install a removed `claude-code` package again. Setup does, as
-  does `omarchy pkg add claude-code`.
+  does `omarchy pkg add claude-code`. Neither brings back the app launcher entry
+  for Claude Code that `omarchy remove ai cli claude` deletes.
 - Logging out of the desktop stops `app-graphical.slice`, which also ends every
   session in it, including one started over SSH.
 - Claude Code's own installer also uses `~/.local/bin/claude`. Omarchy installs

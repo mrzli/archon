@@ -159,15 +159,20 @@ end
 
 test 'takes the next claude after itself in PATH' do |root|
   earlier = executable("#{root}/earlier/claude", FAKE_CLAUDE)
-  run_piped(root, path: [launcher_dir(root), "#{root}/real", "#{root}/earlier", "#{root}/tools"])
+  _, _, status = run_piped(root, path: [launcher_dir(root), "#{root}/real", "#{root}/earlier", "#{root}/tools"])
+  assert_equal 3, status.exitstatus
   assert_direct(root)
 
   # Run by its full path, because a shell would find the earlier one.
   by_full_path = [*TIME_LIMIT, "#{launcher_dir(root)}/claude", *ARGUMENTS]
-  Open3.capture3(environment(root, ["#{root}/earlier", *default_path(root)]), *by_full_path)
+  FileUtils.rm_f("#{root}/claude-call")
+  _, _, status = Open3.capture3(environment(root, ["#{root}/earlier", *default_path(root)]), *by_full_path)
+  assert_equal 3, status.exitstatus
   assert_direct(root)
 
-  Open3.capture3(environment(root, ["#{root}/earlier", "#{root}/tools"]), *by_full_path)
+  FileUtils.rm_f("#{root}/claude-call")
+  _, _, status = Open3.capture3(environment(root, ["#{root}/earlier", "#{root}/tools"]), *by_full_path)
+  assert_equal 3, status.exitstatus
   assert_direct(root, earlier)
 end
 
