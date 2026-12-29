@@ -172,44 +172,14 @@ Open points:
   worked once by hand: the old sessions were listed in the new folder. Get the
   user's approval before code relies on it.
 
-## 11. A CPU limit for each Claude Code session
-
-Added 2026-12-29, from a handoff by a session in the `nereus` project. The user
-wants it later and has not agreed to build it yet.
-
-Several agents that run tests and checks at once often take the whole
-processor. Let each Claude Code session, with all its subagents and their
-commands together, use at most 20 of the laptop's 24 processor threads. Four
-threads then stay free for other programs. A session at the limit only slows
-down, and nothing is ended.
-
-Depends on the memory limit of 24 GB for each session, which the user agreed to
-on 2026-12-29 and which is not built yet. It starts each session in a systemd
-scope of its own. The CPU limit is one more property of that scope,
-`CPUQuota=2000%`, where 100% is one thread.
-
-Open points:
-
-- Whether 20 is a fixed number or follows from the machine's threads, since
-  other machines may have fewer.
-- Whether a lower priority, `CPUWeight`, is better than the limit or should be
-  added to it. With a lower priority, agents use the whole processor while it
-  is free and give way when other programs need it. The limit also slows them
-  down while the user is away. The user named the limit of 20.
-- Two sessions that work hard at once can still fill the processor, since each
-  has its own limit. A systemd slice that all sessions share would limit them
-  together.
-- Chromium moves itself into a scope of its own, so the headless browsers that
-  tests start do not count toward the limit.
-
 ## 12. The limits of Claude Code sessions for Codex
 
 Added 2026-12-29. The user chose to leave it for later, and has no Codex
 subscription now, so a real session can't be tried.
 
 Give each Codex session the memory limit and the processor priority that Claude
-Code sessions get. Their design is in
-`.scratch/design/claude-session-memory-limit.md` until it is built.
+Code sessions get, as
+[Claude Code session limits](../docs/claude-session-limits.md) describes.
 `/usr/bin/codex` is a script that starts the program by its full path, as
 `/usr/bin/claude` is, and Omarchy's account dispatcher covers both, so the same
 approach should work.
