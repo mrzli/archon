@@ -143,3 +143,45 @@ Generate each project's `.env` file from its template:
 ```bash
 arc projects secrets sync
 ```
+
+## Connect to another computer
+
+Optional. With SSH, a terminal on one computer can run commands on another one in the same network, such as from the laptop on the desktop. Both computers need an [SSH key on GitHub](#github-ssh-key) first.
+
+On the computer to reach, turn on the SSH server:
+
+```bash
+omarchy setup security sshd --gh-keys mrzli
+hostname
+```
+
+The first command allows logins with every key that is on the GitHub account at that moment, and turns password logins off. Check <https://github.com/mrzli.keys> before running it, and run it again after adding a key for another computer. The second command prints the name that the next step needs.
+
+On the computer to connect from, give the other one a short name in `~/.ssh/config`. Replace `mrzli-arch` with the name that `hostname` printed:
+
+```bash
+cat >> ~/.ssh/config <<'CONFIG'
+
+Host desktop
+  HostName mrzli-arch.home
+  User mrzli
+  IdentityFile ~/.ssh/id_ed25519_github
+  IdentitiesOnly yes
+CONFIG
+```
+
+The ending `.home` comes from the router. If the name is not found, use `.local` instead, or the computer's IP address.
+
+Connect:
+
+```bash
+ssh desktop
+```
+
+The first time, SSH shows the fingerprint of the other computer's key and asks whether to continue. Compare it with the one that this command prints on the other computer itself, then enter `yes`:
+
+```bash
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+`exit` ends the connection. Do not restart a computer over SSH unless someone is next to it, because its encrypted disk needs the password at its own keyboard.
