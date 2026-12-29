@@ -183,12 +183,3 @@ Code sessions get, as
 `/usr/bin/codex` is a script that starts the program by its full path, as
 `/usr/bin/claude` is, and Omarchy's account dispatcher covers both, so the same
 approach should work.
-
-## 14. Confirm the laptop's power limit after a restart
-
-Added 2026-12-29. Setup now gives the laptop 90 W and 120 W with a udev rule and
-turns `thermald` off, as `docs/laptop-power-limit.md` describes. The rule has not
-run at a real start yet.
-
-After `arc setup` and a restart, run the check in that document. Remove this item
-and `.scratch/investigations/laptop-power-limit.md` when it shows 90 W and 120 W.
