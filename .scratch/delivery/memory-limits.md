@@ -99,5 +99,12 @@ ended the terminal with every Claude session in it.
   `migrations/`, `setup/setup.rb` and its tests, `AGENTS.md`, and `docs/`.
 - Depends on: the setup change of item 3. It starts from 44e117b, on the
   branch of item 3, whose remaining work does not touch the same files.
-- Status: in progress.
-- Started: 2026-12-29 08:30.
+- Status: integrated.
+- Commits: 8421071 to 309e9cd.
+- Times: started 2026-12-29 08:30, integrated 2026-12-29 08:43, 13 min. The
+  implementer ran 709 s.
+- Measurements: implementer Sonnet, 172,216 tokens, no restarts. Its reviews by
+  Opus 5.6 found 3 minor findings and 4 nits, with one fix round and one nit
+  applied as suggested. One minor finding stays open: a dated file without the
+  `.sh` ending is skipped without a message. Its first run of the required
+  checks passed.
