@@ -29,7 +29,7 @@ when 'cat'
 when 'test'
   exit(File.exist?(File.join(state, File.basename(ARGV.last))) ? 0 : 1)
 when 'pacman'
-  if %w[rootlesskit slirp4netns superwhisper-bin].include?(ARGV.last)
+  if %w[claude-code rootlesskit slirp4netns superwhisper-bin].include?(ARGV.last)
     exit(File.exist?("#{state}/#{ARGV.last}") ? 0 : 1)
   end
 when 'omarchy'
@@ -72,7 +72,7 @@ when 'omarchy'
     FileUtils.touch(launcher)
   end
   if ARGV[0, 2] == %w[pkg add]
-    (ARGV & %w[rootlesskit slirp4netns]).each { |package| FileUtils.touch("#{state}/#{package}") }
+    (ARGV & %w[claude-code rootlesskit slirp4netns]).each { |package| FileUtils.touch("#{state}/#{package}") }
   end
   if ARGV[0, 3] == %w[install ai cli]
     # A fixture marker per agent: --check exits 0 only when the marker exists, as Omarchy's does.
@@ -82,6 +82,7 @@ when 'omarchy'
       exit(File.exist?(marker) ? 0 : 1)
     else
       FileUtils.touch(marker)
+      FileUtils.touch("#{state}/claude-code") if agent == 'claude'
     end
   end
 when 'voxtype'

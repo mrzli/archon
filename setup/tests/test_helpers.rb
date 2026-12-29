@@ -13,7 +13,7 @@ FIXTURE_COMMANDS = {
   files: %w[rsync],
   hyprland: %w[hyprctl],
   skills: %w[git],
-  tools: %w[omarchy mise rails uv node bun zls pnpm go claude setsid],
+  tools: %w[omarchy pacman mise rails uv node bun zls pnpm go claude setsid],
   voice: %w[omarchy pacman voxtype sudo systemctl]
 }.freeze
 $checks = 0

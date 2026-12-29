@@ -51,16 +51,29 @@ check('AI CLIs install when missing and are skipped once installed', :tools) do 
   calls = commands(env)
   assert calls == [%w[omarchy install ai cli --check claude], %w[omarchy install ai cli claude],
                    %w[omarchy install ai cli --check codex], %w[omarchy install ai cli codex],
-                   %w[omarchy install ai cli --check claude], %w[omarchy install ai cli --check codex]]
+                   %w[omarchy install ai cli --check claude], %w[pacman -Q claude-code],
+                   %w[omarchy install ai cli --check codex]]
 end
 
 check('AI CLI installation skips an agent that is already installed', :tools) do |repo, _home, _bin, env|
-  FileUtils.touch("#{env.fetch('SYSTEM_FIXTURE')}/ai-cli-claude")
+  %w[ai-cli-claude claude-code].each { |marker| FileUtils.touch("#{env.fetch('SYSTEM_FIXTURE')}/#{marker}") }
   _, error, status = Open3.capture3(env, RbConfig.ruby, '-r', "#{repo}/setup/setup.rb",
                                   '-e', 'install_ai_clis')
   assert status.success?, error
-  assert commands(env) == [%w[omarchy install ai cli --check claude], %w[omarchy install ai cli --check codex],
-                           %w[omarchy install ai cli codex]]
+  assert commands(env) == [%w[omarchy install ai cli --check claude], %w[pacman -Q claude-code],
+                           %w[omarchy install ai cli --check codex], %w[omarchy install ai cli codex]]
+end
+
+check("AI CLI installation restores a missing claude-code package despite Archon's claude command", :tools) do |repo, _home, _bin, env|
+  # Omarchy's check finds the command, and there is no package.
+  %w[ai-cli-claude ai-cli-codex].each { |marker| FileUtils.touch("#{env.fetch('SYSTEM_FIXTURE')}/#{marker}") }
+  2.times do
+    _, error, status = Open3.capture3(env, RbConfig.ruby, '-r', "#{repo}/setup/setup.rb",
+                                    '-e', 'install_ai_clis')
+    assert status.success?, error
+  end
+  installs = commands(env).reject { |args| args.include?('--check') || args.first == 'pacman' }
+  assert installs == [%w[omarchy pkg add claude-code]]
 end
 
 check('web app removal skips absent apps and suppresses removal notifications', :applications) do |repo, home, _bin, env|

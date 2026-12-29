@@ -238,11 +238,15 @@ def install_ai_clis
   log_step 'Installing AI coding CLIs'
   # Omarchy 4.6 ships these as optional packages, so a fresh install has neither.
   %w[claude codex].each do |agent|
-    if system('omarchy', 'install', 'ai', 'cli', '--check', agent, out: File::NULL)
-      log_info "#{agent} is already installed; skipping"
-    else
+    if !system('omarchy', 'install', 'ai', 'cli', '--check', agent, out: File::NULL)
       log_info "Installing #{agent}"
       run 'omarchy', 'install', 'ai', 'cli', agent
+    elsif agent == 'claude' && !package_installed?('claude-code')
+      # The check also finds the claude command in ~/.local/bin, which only starts the package's program.
+      log_info 'Installing claude-code'
+      run 'omarchy', 'pkg', 'add', 'claude-code'
+    else
+      log_info "#{agent} is already installed; skipping"
     end
   end
 end
