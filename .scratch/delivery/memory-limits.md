@@ -14,8 +14,16 @@ ended the terminal with every Claude session in it.
 - Model: a fork of the main session, since the change is small.
 - Footprint: `data/vscode-extensions.txt`, `migrations/`.
 - Depends on: nothing.
-- Status: in progress.
-- Started: 2026-12-29 08:06.
+- Status: integrated.
+- Commits: 4004c61.
+- Times: started 2026-12-29 08:06, integrated 2026-12-29 08:14, 8 min. The
+  implementer ran 87 s.
+- Measurements: implementer Opus 5.6 (fork), 82554 tokens, no restarts. The
+  review found nothing, so there were no fix rounds. The implementer's first run
+  of the required checks passed. After the rebase, the full checks failed twice in
+  background runs and passed in the foreground. The test that failed,
+  "Ctrl+C during a projects command", also fails on `master` when the caller
+  ignores Ctrl+C. Why it failed in the background is not known.
 
 ## 2. Hide agents' worktrees from VS Code
 
@@ -29,8 +37,13 @@ ended the terminal with every Claude session in it.
 - Model: a fork of the main session, since the change is small.
 - Footprint: `data/home/.config/Code/User/settings.json`.
 - Depends on: nothing.
-- Status: in progress.
-- Started: 2026-12-29 08:06.
+- Status: integrated.
+- Commits: e0d2122.
+- Times: started 2026-12-29 08:06, integrated 2026-12-29 08:14, 8 min. The
+  implementer ran 66 s.
+- Measurements: implementer Opus 5.6 (fork), 115691 tokens, no restarts. The
+  review found nothing, so there were no fix rounds. The implementer's first run
+  of the required checks passed.
 
 ## 3. A memory limit of 24 GB for each Claude Code session
 
