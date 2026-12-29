@@ -184,18 +184,11 @@ Code sessions get, as
 `/usr/bin/claude` is, and Omarchy's account dispatcher covers both, so the same
 approach should work.
 
-## 14. Lift the laptop's low processor power limit for good
+## 14. Confirm the laptop's power limit after a restart
 
-Added 2026-12-29, agreed the same day.
+Added 2026-12-29. Setup now gives the laptop 90 W and 120 W with a udev rule and
+turns `thermald` off, as `docs/laptop-power-limit.md` describes. The rule has not
+run at a real start yet.
 
-The laptop's processor is held to 45 W, and 30 W for short bursts, which makes
-heavy work take about twice as long. At 90 W it is as fast as at 165 W, and
-cooler. `.scratch/investigations/laptop-power-limit.md` has the measurements and
-what is known about the cause.
-
-Agreed: setup makes the laptop use 90 W for long load and 120 W for short
-bursts, and turns `thermald` off without removing it. Only on this model
-(`product_version` is `Legion Pro 7 16IAX10H`), not on other computers. With
-tests, and a document on why it exists and how to undo it.
-
-In progress in `.scratch/delivery/laptop-power-limit.md`.
+After `arc setup` and a restart, run the check in that document. Remove this item
+and `.scratch/investigations/laptop-power-limit.md` when it shows 90 W and 120 W.
