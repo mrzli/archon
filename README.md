@@ -37,6 +37,7 @@ For the same reason, moving between computers is easy. I work on more than one a
 `archon`, or its short alias `arc`, is the command-line program in this repository for managing my workstation. Whenever I notice a task I repeat often, I turn it into a command here. Setup installs it.
 
 - `arc setup` runs the setup script from any directory.
+- `arc migrate` runs the one-time migrations this machine has not run yet.
 - `arc projects` manages my repositories. See [Projects](#projects).
 - `arc workspaces` opens my projects in workspaces. See [Workspaces](#workspaces).
 - `arc agents` restarts or reloads every running AI agent session.

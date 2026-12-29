@@ -70,7 +70,8 @@ test('__complete offers commands, short forms, options, and values for the word 
       write_executable(File.join(fixture[:bin], name), "#!/bin/sh\necho unexpected >> \"$HOME/unexpected-command\"\nexit 99\n")
     end
     {
-      [''] => %w[admin a agents g drives d help h projects p setup workspaces w],
+      [''] => %w[admin a agents g drives d help h migrate projects p setup workspaces w],
+      ['migrate', ''] => %w[status help],
       ['w'] => %w[workspaces w],
       ['-'] => %w[-h --help],
       ['w', ''] => %w[herdr h list tmux t visual-studio-code vsc help],
@@ -114,7 +115,8 @@ def check_command(path)
   node.fetch(:options, []).each { |option| assert (option.keys - OPTION_KEYS).empty?, "#{name} has unknown option keys" }
   assert nearest.call { |ancestor| ancestor[:help] }, "#{name} has no help"
   if node[:commands]
-    %i[missing unknown].each do |kind|
+    # A group with run performs it when it gets no word, so it has no use for the missing error.
+    (node[:run] ? %i[unknown] : %i[missing unknown]).each do |kind|
       assert nearest.call { |ancestor| ancestor.dig(:errors, kind) }, "#{name} has no #{kind} usage error"
     end
     node[:commands].each { |child| check_command(path + [child]) }

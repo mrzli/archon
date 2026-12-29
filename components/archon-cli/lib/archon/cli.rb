@@ -2,6 +2,7 @@ require_relative 'shared/command_line'
 require_relative 'commands/admin/admin'
 require_relative 'commands/agents/agents'
 require_relative 'commands/drives/drives'
+require_relative 'commands/migrate/migrate'
 require_relative 'commands/projects/projects'
 require_relative 'commands/setup/setup'
 require_relative 'commands/workspaces/workspaces'
@@ -21,6 +22,7 @@ module Archon
       Drives::COMMAND,
       { name: 'help', aliases: %w[h -h --help], summary: 'Show this help', kind: :help,
         errors: { arguments: "Unexpected help argument: %<first>s\n\n%<help>s" } },
+      Migrate::COMMAND,
       Projects::COMMAND,
       Setup::COMMAND,
       Workspaces::COMMAND
