@@ -186,12 +186,17 @@ approach should work.
 
 ## 14. Lift the laptop's low processor power limit for good
 
-Added 2026-12-29. Not decided: the user wants to discuss the fix first.
+Added 2026-12-29, agreed the same day.
 
 The laptop's processor is held to 45 W, and 30 W for short bursts, which makes
 heavy work take about twice as long. At 90 W it is as fast as at 165 W, and
-cooler. `.scratch/investigations/laptop-power-limit.md` has the measurements,
-what is known about the cause, and what is not.
+cooler. `.scratch/investigations/laptop-power-limit.md` has the measurements and
+what is known about the cause.
 
-Open: which limit, what to do with `thermald`, and how setup keeps the limit
-after a restart, on this laptop only.
+Agreed: setup makes the laptop use 90 W for long load and 120 W for short
+bursts, and turns `thermald` off without removing it. Only on this model
+(`product_version` is `Legion Pro 7 16IAX10H`), not on other computers. With
+tests, and a document on why it exists and how to undo it.
+
+Before building it, read the limits after a restart with `thermald` disabled,
+and again after a sleep. That decides when the limits must be set.

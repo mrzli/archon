@@ -25,5 +25,7 @@ of a few minutes, except the first two, which are two each.
 - `thermald` lowers limits: started after the test at 165 / 210 W, it set 95 W
   for long load within 15 seconds, and left 210 W. What set 30 W is unknown.
 - Stopping `thermald` leaves the low limits in place.
-- Unknown: the limits right after a restart, with and without `thermald`, and
-  whether changing the power profile or resuming from sleep resets them.
+- Switching the power profile, with `thermald` running and the low limits in
+  place, changes neither set of limits.
+- Unknown: the limits right after a restart with `thermald` off, and whether
+  resuming from sleep resets them.
