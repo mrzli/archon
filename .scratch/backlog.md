@@ -198,5 +198,4 @@ bursts, and turns `thermald` off without removing it. Only on this model
 (`product_version` is `Legion Pro 7 16IAX10H`), not on other computers. With
 tests, and a document on why it exists and how to undo it.
 
-Before building it, read the limits after a restart with `thermald` disabled,
-and again after a sleep. That decides when the limits must be set.
+In progress in `.scratch/delivery/laptop-power-limit.md`.

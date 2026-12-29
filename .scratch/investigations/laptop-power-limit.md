@@ -27,5 +27,8 @@ of a few minutes, except the first two, which are two each.
 - Stopping `thermald` leaves the low limits in place.
 - Switching the power profile, with `thermald` running and the low limits in
   place, changes neither set of limits.
-- Unknown: the limits right after a restart with `thermald` off, and whether
-  resuming from sleep resets them.
+- After a restart with `thermald` disabled, the laptop starts at 30 / 30 W, so
+  the low limits come from the laptop and not from `thermald`. That raised only
+  the limit for long load, to 45 W.
+- Limits of 90 / 120 W, set by hand with `thermald` off, survived a sleep of 81
+  seconds (`deep`). Setting them once after each start is enough.
