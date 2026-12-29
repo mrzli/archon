@@ -56,8 +56,16 @@ ended the terminal with every Claude session in it.
   `components/archon-cli/lib/archon/commands/agents/claude.rb` and its tests,
   `setup/setup.rb` and its tests, `tests/`, `docs/`, and backlog 11.
 - Depends on: nothing that is not integrated.
-- Status: in progress.
-- Started: 2026-12-29 08:17.
+- Status: integrated.
+- Commits: 401e972 to 52afb1d.
+- Times: started 2026-12-29 08:17, integrated 2026-12-29 08:35, 18 min. The
+  implementer ran 374, 284, and 195 s.
+- Measurements: implementer Sonnet, 205,958 tokens at its last report, no
+  restarts. Its reviews by Opus 5.6 found 1 major, 4 minor, and 4 nits in
+  total. The major finding was that sessions left Omarchy's memory cap. Its
+  first fix, planned in the main session, weakened the processor priority
+  against browsers, so the middle-tier implementer replaced it, and the review
+  of that fix found nothing. Its first run of the required checks passed.
 
 ## 4. A command that runs waiting migrations: `arc migrate`
 
