@@ -1,0 +1,12 @@
+[Unit]
+Description=Claude Code sessions
+
+# The slice sits directly under app.slice, beside Chrome, Chromium and VS Code.
+# Inside app-graphical.slice, sessions would get no lower priority than these.
+[Slice]
+# A priority rather than a cap, out of the default 100. Sessions slow down only
+# while other programs need the processor, and use all of it while it is free.
+CPUWeight=20
+# The cap for all sessions together, since they are outside the one Omarchy sets
+# on app-graphical.slice. Other programs keep about a third of the memory.
+MemoryMax=65%

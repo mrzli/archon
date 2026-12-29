@@ -64,7 +64,7 @@ check('AI CLI installation skips an agent that is already installed', :tools) do
                            %w[omarchy install ai cli --check codex], %w[omarchy install ai cli codex]]
 end
 
-check("AI CLI installation restores a missing claude-code package despite Archon's claude command", :tools) do |repo, _home, _bin, env|
+check("AI CLI installation restores a missing claude-code package despite Archon's claude command, and a second run installs nothing", :tools) do |repo, _home, _bin, env|
   # Omarchy's check finds the command, and there is no package.
   %w[ai-cli-claude ai-cli-codex].each { |marker| FileUtils.touch("#{env.fetch('SYSTEM_FIXTURE')}/#{marker}") }
   2.times do

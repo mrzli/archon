@@ -45,5 +45,5 @@ fi
 
 # OOMPolicy=continue: at the limit, the kernel ends only the largest process,
 # such as a runaway test, and the session keeps running.
-exec systemd-run --user --scope --quiet --collect --slice=app-graphical-claude.slice --expand-environment=no \
+exec systemd-run --user --scope --quiet --collect --slice=app-claude.slice --expand-environment=no \
   -p MemoryMax=24G -p MemorySwapMax=2G -p OOMPolicy=continue -- "$real" "$@"

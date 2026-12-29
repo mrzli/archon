@@ -11,7 +11,7 @@ ARGUMENTS = ['two words', '$HOME', "it's", ''].freeze
 # A script that starts itself again never ends, so every run has a time limit.
 # --foreground keeps the command in the pseudo-terminal's foreground.
 TIME_LIMIT = %w[/usr/bin/timeout --foreground 10].freeze
-SCOPE_ARGUMENTS = %w[--user --scope --quiet --collect --slice=app-graphical-claude.slice --expand-environment=no
+SCOPE_ARGUMENTS = %w[--user --scope --quiet --collect --slice=app-claude.slice --expand-environment=no
                      -p MemoryMax=24G -p MemorySwapMax=2G -p OOMPolicy=continue --].freeze
 
 # Each fake claude records which one ran and its arguments.
