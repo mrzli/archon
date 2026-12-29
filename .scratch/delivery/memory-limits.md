@@ -47,14 +47,47 @@ ended the terminal with every Claude session in it.
 
 ## 3. A memory limit and a processor priority for each Claude Code session
 
-- Decision: as in `.scratch/design/claude-session-memory-limit.md`, which the
+- Decision: as in `docs/claude-session-limits.md`, which the
   user agreed to on 2026-12-29. The processor must only be slowed down, never
   cause anything to be ended. Codex is left for later (backlog 12).
 - Model: Sonnet. It spans several units, and the design settles its questions.
 - Footprint: `data/home/.local/bin/claude`,
-  `data/home/.config/systemd/user/app-claude.slice`,
+  `data/home/.config/systemd/user/app-graphical-claude.slice`,
   `components/archon-cli/lib/archon/commands/agents/claude.rb` and its tests,
-  `tests/`, `docs/`, and backlog 11.
+  `setup/setup.rb` and its tests, `tests/`, `docs/`, and backlog 11.
 - Depends on: nothing that is not integrated.
 - Status: in progress.
 - Started: 2026-12-29 08:17.
+
+## 4. A command that runs waiting migrations: `arc migrate`
+
+- Decision, agreed by the user on 2026-12-29:
+  - `arc migrate` runs each migration in `migrations/` that this machine has not
+    run yet, in the order of the file names. It records each one as soon as it
+    succeeds. When one fails, it stops, names it, and exits with an error. The
+    next `arc migrate` starts again with that one.
+  - `arc migrate status` lists the waiting migrations and the finished ones with
+    the time they ran. It runs nothing.
+  - The file name identifies a migration. Names start with the date the
+    migration was added, such as `2026-12-29-uninstall-auto-import.sh`, which
+    also sets the order. A file whose name has no date is an error that names
+    the file. Rename the two existing migrations, with the date Git shows each
+    was added.
+  - Each machine keeps its record in
+    `${XDG_STATE_HOME:-~/.local/state}/archon/migrations.json`, a list of
+    entries with the name and the time. The user deletes a migration's file once
+    it has run on all machines. Its record stays and does no harm, and `status`
+    leaves it out. A missing `migrations/` folder means that nothing waits,
+    since Git does not keep an empty folder.
+  - Setup never runs a migration. At its end, it says how many are waiting and
+    to run `arc migrate`, and says nothing when none are. The logic that finds
+    them exists once.
+  - `AGENTS.md` gets the rules: the dated name, that a migration must be safe to
+    run twice and on a machine that never had the old state, and that the user
+    runs them with `arc migrate`. Its removal rule stays as it is.
+- Model: Sonnet. It spans several units, and the decision leaves no design
+  question open.
+- Footprint: a new command in `components/archon-cli/`, its tests and README,
+  `migrations/`, `setup/setup.rb` and its tests, `AGENTS.md`, and `docs/`.
+- Depends on: 3, since both change `setup/setup.rb` and its tests.
+- Status: agreed.
