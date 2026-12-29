@@ -213,3 +213,31 @@ Code sessions get. Their design is in
 `/usr/bin/codex` is a script that starts the program by its full path, as
 `/usr/bin/claude` is, and Omarchy's account dispatcher covers both, so the same
 approach should work.
+
+## 13. Measure the performance power profile against balanced
+
+Added 2026-12-29. Low priority. The user agreed to it in principle, for a time
+when the laptop is free. Prompted by a handoff from a session in the `nereus`
+project, which asked whether the laptop is fast enough for many agents.
+
+The laptop (Lenovo Legion Pro 7, Intel Core Ultra 9 275HX) has used
+`performance` on mains power since 2026-12-29, and `balanced` on battery.
+Nobody has measured what `performance` gains. The result shows whether it is
+worth the louder fans.
+
+Needs: mains power, no agents running in any project, and the user not using
+the laptop. The user says when.
+
+Steps:
+
+1. Clone `~/projects/personal/mrzli/nereus` into a temporary folder outside the
+   projects folder, and set it up there. Do not touch the user's checkout.
+2. Time `bin/dev verify` in the clone, once alone and once with five copies at
+   the same time, each in a clone of its own. Check first that copies can run at
+   the same time, such as that they use no fixed port.
+3. Do three runs for each profile in both situations. Alternate the profiles,
+   and let the laptop cool down before each run. Switch with
+   `powerprofilesctl set <profile>`, which leaves Omarchy's saved choice alone.
+4. During each run, record the processor speed, the temperature (`coretemp`),
+   and the fan speeds (`lenovo_wmi_other`).
+5. Set the profile back to `performance`, delete the clones, and report a table.
