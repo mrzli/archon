@@ -1,6 +1,6 @@
 # The laptop's processor power limit
 
-The Lenovo Legion Pro 7 (Core Ultra 9 275HX) starts with its processor held to 30 W, which makes heavy work take about twice as long. On this model only, setup:
+The Lenovo Legion Pro 7 (Core Ultra 9 275HX) starts with its processor held to 30 W, which `thermald` only raises to 45 W for long load. Heavy work takes about twice as long as it needs to. On this model only, setup:
 
 - Installs a udev rule, `/etc/udev/rules.d/90-archon-laptop-power-limit.rules`, which sets 90 W for long load and 120 W for short bursts at every start.
 - Disables and stops `thermald`, which lowers the limits again. It stays installed.
