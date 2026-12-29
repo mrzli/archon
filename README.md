@@ -54,6 +54,7 @@ Command groups have short aliases, such as `arc p status` or `arc w h start`. Th
 - Copies my configuration files into the home directory, such as Hyprland, Neovim, Bash, Git, VS Code, Claude Code, and Codex settings.
 - Installs the Archon CLI and my agent skills.
 - Sets up rootless Docker and voice dictation.
+- Raises the processor's power limit on my Legion laptop.
 
 ### Projects
 

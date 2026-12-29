@@ -123,6 +123,10 @@ when 'sudo'
     FileUtils.touch(File.join(state, File.basename(ARGV.last)))
   elsif ARGV.first == 'install'
     FileUtils.cp(ARGV[-2], ARGV[-1])
+  elsif ARGV[0, 2] == %w[udevadm trigger] && !ENV['RULE_DOES_NOTHING']
+    # What the installed rule writes to the triggered zone.
+    File.write("#{ARGV.last}/constraint_0_power_limit_uw", "90000000\n")
+    File.write("#{ARGV.last}/constraint_1_power_limit_uw", "120000000\n")
   elsif ARGV.first == 'loginctl'
     File.write("#{state}/linger", 'yes')
   elsif ARGV.first == 'systemctl'

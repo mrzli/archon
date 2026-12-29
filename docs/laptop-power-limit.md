@@ -4,6 +4,7 @@ The Lenovo Legion Pro 7 (Core Ultra 9 275HX) starts with its processor held to 3
 
 - Installs a udev rule, `/etc/udev/rules.d/90-archon-laptop-power-limit.rules`, which sets 90 W for long load and 120 W for short bursts at every start.
 - Disables and stops `thermald`, which lowers the limits again. It stays installed.
+- Applies the rule again when the current limits differ from its values, and warns when that does not help.
 
 The processor's own overheating protection stays on without `thermald`.
 

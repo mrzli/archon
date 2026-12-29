@@ -548,29 +548,49 @@ end
 LAPTOP = 'Legion Pro 7 16IAX10H'
 RULE = '90-archon-laptop-power-limit.rules'
 
+def powercap_zone(env)
+  "#{env.fetch('SYSTEM_FIXTURE')}/powercap-zone"
+end
+
+# Returns the warnings.
 def configure_laptop(repo, env, product_version: LAPTOP)
   rules = "#{env.fetch('SYSTEM_FIXTURE')}/udev-rules"
-  operation = "configure_laptop_power_limit(repo, product_version: #{product_version.inspect}, udev_rules_dir: #{rules.inspect})"
+  operation = "configure_laptop_power_limit(repo, product_version: #{product_version.inspect}, " \
+              "udev_rules_dir: #{rules.inspect}, powercap_zone: #{powercap_zone(env).inspect})"
   _, error, status = run_operation(repo, env, operation)
   assert status.success?, error
+  error
+end
+
+def power_limits(env)
+  [0, 1].map { |index| File.read("#{powercap_zone(env)}/constraint_#{index}_power_limit_uw").strip }
 end
 
 def sudo_calls(env)
   commands(env).select { |args| args.first == 'sudo' }
 end
 
+def install_rule_call(repo, env)
+  ['sudo', 'install', '-m', '644', "#{repo}/data/system/etc/udev/rules.d/#{RULE}",
+   "#{env.fetch('SYSTEM_FIXTURE')}/udev-rules/#{RULE}"]
+end
+
+RELOAD_RULES = %w[sudo udevadm control --reload].freeze
+
+def trigger_call(env)
+  ['sudo', 'udevadm', 'trigger', '--settle', powercap_zone(env)]
+end
+
 def apply_rule_calls(repo, env)
-  [['sudo', 'install', '-m', '644', "#{repo}/data/system/etc/udev/rules.d/#{RULE}",
-    "#{env.fetch('SYSTEM_FIXTURE')}/udev-rules/#{RULE}"],
-   %w[sudo udevadm control --reload],
-   %w[sudo udevadm trigger --settle /sys/class/powercap/intel-rapl-mmio:0]]
+  [install_rule_call(repo, env), RELOAD_RULES, trigger_call(env)]
 end
 
 DISABLE_THERMALD = %w[sudo systemctl disable --now thermald.service].freeze
 
 check('the laptop gets the power limit rule after thermald stops, and a second run needs no sudo', :laptop) do |repo, _home, _bin, env|
-  configure_laptop(repo, env)
+  assert configure_laptop(repo, env).empty?
   assert sudo_calls(env) == [DISABLE_THERMALD, *apply_rule_calls(repo, env)]
+  assert power_limits(env) == %w[90000000 120000000]
   assert File.read("#{env.fetch('SYSTEM_FIXTURE')}/udev-rules/#{RULE}") == File.read("#{repo}/data/system/etc/udev/rules.d/#{RULE}")
   first_run_count = commands(env).length
   configure_laptop(repo, env)
@@ -584,6 +604,32 @@ check('a different installed power limit rule is replaced and applied', :laptop)
   configure_laptop(repo, env)
   assert sudo_calls(env) == apply_rule_calls(repo, env)
   assert File.read("#{state}/udev-rules/#{RULE}") == File.read("#{repo}/data/system/etc/udev/rules.d/#{RULE}")
+end
+
+check('an installed rule is applied again, without installing it, when either live limit differs', :laptop) do |repo, _home, _bin, env|
+  configure_laptop(repo, env)
+  [0, 1].each do |index|
+    File.write("#{powercap_zone(env)}/constraint_#{index}_power_limit_uw", "45000000\n")
+    before = sudo_calls(env).length
+    assert configure_laptop(repo, env).empty?
+    assert sudo_calls(env).drop(before) == [RELOAD_RULES, trigger_call(env)]
+    assert power_limits(env) == %w[90000000 120000000]
+  end
+end
+
+check('a missing powercap zone gets the rule installed but not triggered', :laptop) do |repo, _home, _bin, env|
+  FileUtils.rm_r(powercap_zone(env))
+  assert configure_laptop(repo, env).empty?
+  assert sudo_calls(env) == [DISABLE_THERMALD, install_rule_call(repo, env), RELOAD_RULES]
+  before = sudo_calls(env).length
+  configure_laptop(repo, env)
+  assert sudo_calls(env).length == before
+end
+
+check('limits that stay wrong after the trigger only warn', :laptop) do |repo, _home, _bin, env|
+  warning = configure_laptop(repo, env.merge('RULE_DOES_NOTHING' => '1'))
+  assert warning.include?('The power limits are still not set'), warning
+  assert sudo_calls(env).last == trigger_call(env)
 end
 
 check('thermald that is only enabled or only running is disabled', :laptop) do |repo, _home, _bin, env|

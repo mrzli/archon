@@ -1,7 +1,7 @@
 # System Files
 
 Setup does not copy `system/` as a whole. Give each file there its own setup
-step, which uses `sudo` only when the installed file is missing or different.
+step, which uses `sudo` only when something has to change.
 
 # VS Code Settings
 
