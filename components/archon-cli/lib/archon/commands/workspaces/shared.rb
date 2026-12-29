@@ -2,6 +2,7 @@ require 'rbconfig'
 require_relative 'backend_command'
 require_relative 'layout'
 require_relative 'project_selection'
+require_relative '../../shared/json_file'
 require_relative '../../shared/process'
 
 module Archon
@@ -221,12 +222,7 @@ module Archon
 
     # Records restart progress so clients that a restart closes know to reattach.
     def mark_restart(path, started_at:, finished:)
-      FileUtils.mkdir_p(File.dirname(path))
-      Tempfile.create(['restart', '.json'], File.dirname(path)) do |file|
-        file.write(JSON.generate(pid: Process.pid, started_at: started_at, finished: finished))
-        file.close
-        File.rename(file.path, path)
-      end
+      Shared.write_json(path, { pid: Process.pid, started_at: started_at, finished: finished })
     end
 
     # Whether a restart began since the given time and has now finished.

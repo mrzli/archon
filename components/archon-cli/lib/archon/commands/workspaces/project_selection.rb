@@ -1,7 +1,6 @@
-require 'fileutils'
 require 'json'
-require 'tempfile'
 require_relative 'project_picker'
+require_relative '../../shared/json_file'
 require_relative '../../shared/paths'
 require_relative '../../shared/process'
 
@@ -44,12 +43,7 @@ module Archon
     end
 
     def save_selection(path, selection)
-      FileUtils.mkdir_p(File.dirname(path))
-      Tempfile.create(['selection', '.json'], File.dirname(path)) do |file|
-        file.write("#{JSON.pretty_generate(selection)}\n")
-        file.close
-        File.rename(file.path, path)
-      end
+      Shared.write_json(path, selection)
     end
 
     private

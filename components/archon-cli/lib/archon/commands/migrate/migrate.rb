@@ -1,9 +1,8 @@
 require 'date'
-require 'fileutils'
 require 'json'
-require 'tempfile'
 require 'time'
 require_relative '../../shared/command_line'
+require_relative '../../shared/json_file'
 require_relative '../../shared/paths'
 require_relative '../../shared/process'
 
@@ -59,7 +58,7 @@ module Archon
         failure = Shared.process_failure(result, 'bash')
         raise "#{name}: #{failure}" if failure
         record += [{ 'name' => name, 'finished_at' => now.call.iso8601 }]
-        save_record(path, record)
+        Shared.write_json(path, record)
       end
       puts "Ran #{names.length} #{names.length == 1 ? 'migration' : 'migrations'}."
       0
@@ -140,17 +139,6 @@ module Archon
       !Time.iso8601(entry['finished_at']).nil?
     rescue ArgumentError
       false
-    end
-
-    # Writes beside the record and renames over it, so an interrupted write keeps the earlier record.
-    def save_record(path, record)
-      FileUtils.mkdir_p(File.dirname(path))
-      Tempfile.create(['migrations', '.json'], File.dirname(path)) do |file|
-        file.write("#{JSON.pretty_generate(record)}\n")
-        file.fsync
-        file.close
-        File.rename(file.path, path)
-      end
     end
   end
 end
