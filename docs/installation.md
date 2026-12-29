@@ -146,7 +146,7 @@ arc projects secrets sync
 
 ## Connect to another computer
 
-Optional. With SSH, a terminal on one computer can run commands on another one in the same network, such as from the laptop on the desktop. Both computers need an [SSH key on GitHub](#github-ssh-key) first.
+Optional. With SSH, a terminal on one computer can run commands on another one in the same network, such as from the laptop on the desktop. The computer to connect from needs its [SSH key on GitHub](#github-ssh-key) first.
 
 On the computer to reach, turn on the SSH server:
 
@@ -155,9 +155,9 @@ omarchy setup security sshd --gh-keys mrzli
 hostname
 ```
 
-The first command allows logins with every key that is on the GitHub account at that moment, and turns password logins off. Check <https://github.com/mrzli.keys> before running it, and run it again after adding a key for another computer. The second command prints the name that the next step needs.
+The first command allows logins with every key that is on the GitHub account at that moment, and turns password logins off. Check <https://github.com/mrzli.keys> before running it, and run it again after adding a key for another computer. It only adds keys. To stop a computer from connecting, also delete its line from `~/.ssh/authorized_keys` on the computer to reach. The second command prints the name that the next step needs.
 
-On the computer to connect from, give the other one a short name in `~/.ssh/config`. Replace `mrzli-arch` with the name that `hostname` printed:
+On the computer to connect from, give the other one a short name in `~/.ssh/config`. Replace `mrzli-arch` with the name that `hostname` printed, and `mrzli` with the username on that computer if it differs:
 
 ```bash
 cat >> ~/.ssh/config <<'CONFIG'
@@ -171,6 +171,8 @@ CONFIG
 ```
 
 The ending `.home` comes from the router. If the name is not found, use `.local` instead, or the computer's IP address.
+
+If `~/.ssh/config` already has a `Host desktop` entry, edit it instead of adding another, because SSH uses the first one. If the other computer was replaced or reinstalled under the same name, remove its old key first with `ssh-keygen -R mrzli-arch.home`, using the name from `HostName`.
 
 Connect:
 
