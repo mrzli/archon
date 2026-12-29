@@ -8,6 +8,9 @@ require 'tmpdir'
 
 SCRIPT = File.expand_path('../data/home/.local/bin/claude', __dir__)
 ARGUMENTS = ['two words', '$HOME', "it's", ''].freeze
+# A script that starts itself again never ends, so every run has a time limit.
+# --foreground keeps the command in the pseudo-terminal's foreground.
+TIME_LIMIT = %w[/usr/bin/timeout --foreground 10].freeze
 SCOPE_ARGUMENTS = %w[--user --scope --quiet --collect --slice=app-graphical-claude.slice --expand-environment=no
                      -p MemoryMax=24G -p MemorySwapMax=2G -p OOMPolicy=continue --].freeze
 
@@ -70,14 +73,14 @@ end
 
 # Runs claude found through PATH, as a shell or Omarchy's dispatcher does.
 def run_piped(root, path: default_path(root))
-  Open3.capture3(environment(root, path), 'claude', *ARGUMENTS)
+  Open3.capture3(environment(root, path), *TIME_LIMIT, 'claude', *ARGUMENTS)
 end
 
 # Runs a Bash command in a pseudo-terminal and returns its output and status.
 def run_in_terminal(root, command = 'exec claude "$@"', path: default_path(root))
   output = +''
   status = nil
-  PTY.spawn(environment(root, path), '/bin/bash', '-c', command, 'bash', *ARGUMENTS) do |reader, _writer, pid|
+  PTY.spawn(environment(root, path), *TIME_LIMIT, '/bin/bash', '-c', command, 'bash', *ARGUMENTS) do |reader, _writer, pid|
     begin
       loop { output << reader.readpartial(4096) }
     rescue EOFError, Errno::EIO
@@ -160,10 +163,11 @@ test 'takes the next claude after itself in PATH' do |root|
   assert_direct(root)
 
   # Run by its full path, because a shell would find the earlier one.
-  Open3.capture3(environment(root, ["#{root}/earlier", *default_path(root)]), "#{launcher_dir(root)}/claude", *ARGUMENTS)
+  by_full_path = [*TIME_LIMIT, "#{launcher_dir(root)}/claude", *ARGUMENTS]
+  Open3.capture3(environment(root, ["#{root}/earlier", *default_path(root)]), *by_full_path)
   assert_direct(root)
 
-  Open3.capture3(environment(root, ["#{root}/earlier", "#{root}/tools"]), "#{launcher_dir(root)}/claude", *ARGUMENTS)
+  Open3.capture3(environment(root, ["#{root}/earlier", "#{root}/tools"]), *by_full_path)
   assert_direct(root, earlier)
 end
 
