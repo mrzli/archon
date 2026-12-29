@@ -48,6 +48,8 @@ A cap such as `CPUQuota` would slow agents down while the processor is free.
   Code itself. The kernel then ends the session, and its remaining commands may
   keep running within the limit. `claude --continue` brings the conversation
   back.
+- Under long memory pressure, systemd-oomd may end a whole session, not only its
+  largest process.
 - A command with a time limit may exceed it while other programs keep the
   processor busy.
 - `omarchy install ai cli claude`, which setup also checks with, takes the
@@ -56,5 +58,6 @@ A cap such as `CPUQuota` would slow agents down while the processor is free.
   `omarchy pkg add claude-code`.
 - Claude Code's own installer also uses `~/.local/bin/claude`. Omarchy installs
   the `claude-code` package instead, which turns self-updates off.
-- Chromium moves itself into a scope of its own, so neither limit covers the
-  headless browsers of tests.
+- Chromium moves itself into a scope of its own, and containers belong to the
+  `docker.service` of rootless Docker. Neither limit covers the headless
+  browsers of tests or the containers that an agent starts.
