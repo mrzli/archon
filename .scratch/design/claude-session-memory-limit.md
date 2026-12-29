@@ -20,7 +20,7 @@ finds the script first and runs it.
 - When the user's systemd manager cannot be reached, it prints a warning and
   starts Claude Code without a limit.
 
-`arc agents claude restart` starts a session again with the first word of the
+`arc agents restart` starts a session again with the first word of the
 old process's command line, `/usr/lib/claude-code/claude`. That skips the
 script, and already skips Omarchy's account dispatcher. It will use `claude`
 instead.
