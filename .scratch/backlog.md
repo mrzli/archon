@@ -184,30 +184,14 @@ Code sessions get, as
 `/usr/bin/claude` is, and Omarchy's account dispatcher covers both, so the same
 approach should work.
 
-## 13. Measure the performance power profile against balanced
+## 14. Lift the laptop's low processor power limit for good
 
-Added 2026-12-29. Low priority. The user agreed to it in principle, for a time
-when the laptop is free. Prompted by a handoff from a session in the `nereus`
-project, which asked whether the laptop is fast enough for many agents.
+Added 2026-12-29. Not decided: the user wants to discuss the fix first.
 
-The laptop (Lenovo Legion Pro 7, Intel Core Ultra 9 275HX) has used
-`performance` on mains power since 2026-12-29, and `balanced` on battery.
-Nobody has measured what `performance` gains. The result shows whether it is
-worth the louder fans.
+The laptop's processor is held to 45 W, and 30 W for short bursts, which makes
+heavy work take about twice as long. At 90 W it is as fast as at 165 W, and
+cooler. `.scratch/investigations/laptop-power-limit.md` has the measurements,
+what is known about the cause, and what is not.
 
-Needs: mains power, no agents running in any project, and the user not using
-the laptop. The user says when.
-
-Steps:
-
-1. Clone `~/projects/personal/mrzli/nereus` into a temporary folder outside the
-   projects folder, and set it up there. Do not touch the user's checkout.
-2. Time `bin/dev verify` in the clone, once alone and once with five copies at
-   the same time, each in a clone of its own. Check first that copies can run at
-   the same time, such as that they use no fixed port.
-3. Do three runs for each profile in both situations. Alternate the profiles,
-   and let the laptop cool down before each run. Switch with
-   `powerprofilesctl set <profile>`, which leaves Omarchy's saved choice alone.
-4. During each run, record the processor speed, the temperature (`coretemp`),
-   and the fan speeds (`lenovo_wmi_other`).
-5. Set the profile back to `performance`, delete the clones, and report a table.
+Open: which limit, what to do with `thermald`, and how setup keeps the limit
+after a restart, on this laptop only.
