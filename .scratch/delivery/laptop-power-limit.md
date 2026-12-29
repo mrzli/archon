@@ -34,5 +34,10 @@ Branch `laptop-power-limit`. Backlog 14. Evidence:
   `setup/tests/`, `data/system/`, `data/AGENTS.md`, `docs/`, `AGENTS.md`.
 - Model: Sonnet, because the design is settled but it spans setup, a system file,
   tests and docs. Review on Opus.
-- Status: in progress
-- Times: started 2026-12-29 13:35
+- Changed while in progress: setup also applies the limits again when the live
+  values are wrong, and warns when that does not help.
+- Status: integrated in 72562b1, e2dc592 and 1747c00
+- Times: started 2026-12-29 13:35, integrated 2026-12-29 13:43, 8 min
+- Measurements: Sonnet, no restarts; first review on Opus 0 blocking, 0 major, 2
+  minor, 2 nits, one fix round; second, of the added check, 2 nits; its first
+  required checks passed.
