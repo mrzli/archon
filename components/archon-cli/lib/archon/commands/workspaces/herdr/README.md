@@ -53,7 +53,9 @@ first selected project. Inside Herdr, the current view is preserved.
 
 Everything runs in the dedicated Herdr session `archon`; start launches its
 server when needed, first waiting up to 10 seconds for a session that is still
-shutting down. Other Herdr sessions are unaffected.
+shutting down. Its panes never show the prompt's SSH hostname badge when start
+launched the server, also when you view them over SSH. Other Herdr sessions are
+unaffected.
 
 ## Stop
 
