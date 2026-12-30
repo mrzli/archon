@@ -223,12 +223,12 @@ Added 2026-12-30. For the user to check.
 
 Remind at session start.
 
-Archon is getting a change that makes the laptop's processor power limits follow
-the charger, on the branch `power-limit-by-source`. A live test covers plugging
-in and unplugging, but not the start of the laptop.
+The laptop's processor power limits follow the charger
+([The laptop's processor power limit](../docs/laptop-power-limit.md)). The live
+test on 2026-12-30 covered plugging in and unplugging, but not the start of the
+laptop.
 
-After `arc setup` has installed that change, and at the next restart that
-happens anyway, run this before running setup again:
+At the next restart that happens anyway, run this before running setup again:
 
 ```bash
 cat /sys/class/powercap/intel-rapl-mmio:0/constraint_{0,1}_power_limit_uw
