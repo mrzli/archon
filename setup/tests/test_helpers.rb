@@ -102,6 +102,7 @@ def prepare_laptop(repo, _home, root)
   # The limits the laptop starts with.
   File.write("#{root}/powercap-zone/constraint_0_power_limit_uw", "30000000\n")
   File.write("#{root}/powercap-zone/constraint_1_power_limit_uw", "30000000\n")
+  File.write("#{root}/charger-online", "1\n")
   FileUtils.cp_r("#{REPO_ROOT}/data/system", "#{repo}/data/")
   # thermald as Omarchy installs it.
   %w[is-enabled is-active].each { |property| File.write("#{root}/#{property}", 'yes') }
@@ -130,11 +131,11 @@ def run_main(repo, env, *arguments)
   Open3.capture3(env, RbConfig.ruby, "#{repo}/setup/main.rb", *arguments)
 end
 
-# The whole setup, with the model, the udev rules and the powercap zone inside the fixture instead of /sys and /etc.
+# The whole setup, with the model, the udev rules, the powercap zone and the charger inside the fixture instead of /sys and /etc.
 def run_setup(repo, env)
   root = env.fetch('SYSTEM_FIXTURE')
   call = "setup(product_version_file: #{"#{root}/product_version".inspect}, udev_rules_dir: #{"#{root}/udev-rules".inspect}, " \
-         "powercap_zone: #{"#{root}/powercap-zone".inspect})"
+         "powercap_zone: #{"#{root}/powercap-zone".inspect}, charger_online_file: #{"#{root}/charger-online".inspect})"
   Open3.capture3(env, RbConfig.ruby, '-r', "#{repo}/setup/setup.rb", '-e', call)
 end
 

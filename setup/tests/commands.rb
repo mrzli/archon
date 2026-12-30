@@ -126,9 +126,10 @@ when 'sudo'
   elsif ARGV.first == 'install'
     FileUtils.cp(ARGV[-2], ARGV[-1])
   elsif ARGV[0, 2] == %w[udevadm trigger] && !ENV['RULE_DOES_NOTHING']
-    # What the installed rule writes to the triggered zone.
-    File.write("#{ARGV.last}/constraint_0_power_limit_uw", "90000000\n")
-    File.write("#{ARGV.last}/constraint_1_power_limit_uw", "120000000\n")
+    # What the installed rules write to the triggered zone, plugged in or on battery.
+    plugged_in = File.read("#{state}/charger-online").strip == '1'
+    File.write("#{ARGV.last}/constraint_0_power_limit_uw", plugged_in ? "90000000\n" : "35000000\n")
+    File.write("#{ARGV.last}/constraint_1_power_limit_uw", plugged_in ? "120000000\n" : "60000000\n")
   elsif ARGV.first == 'loginctl'
     File.write("#{state}/linger", 'yes')
   elsif ARGV.first == 'systemctl'

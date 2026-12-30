@@ -555,11 +555,19 @@ def powercap_zone(env)
   "#{env.fetch('SYSTEM_FIXTURE')}/powercap-zone"
 end
 
+def charger_online_file(env)
+  "#{env.fetch('SYSTEM_FIXTURE')}/charger-online"
+end
+
+PLUGGED_IN_LIMITS = %w[90000000 120000000].freeze
+BATTERY_LIMITS = %w[35000000 60000000].freeze
+
 # Returns the warnings.
 def configure_laptop(repo, env, product_version: LAPTOP)
   rules = "#{env.fetch('SYSTEM_FIXTURE')}/udev-rules"
   operation = "configure_laptop_power_limit(repo, product_version: #{product_version.inspect}, " \
-              "udev_rules_dir: #{rules.inspect}, powercap_zone: #{powercap_zone(env).inspect})"
+              "udev_rules_dir: #{rules.inspect}, powercap_zone: #{powercap_zone(env).inspect}, " \
+              "charger_online_file: #{charger_online_file(env).inspect})"
   _, error, status = run_operation(repo, env, operation)
   assert status.success?, error
   error
@@ -567,6 +575,10 @@ end
 
 def power_limits(env)
   [0, 1].map { |index| File.read("#{powercap_zone(env)}/constraint_#{index}_power_limit_uw").strip }
+end
+
+def write_power_limits(env, limits)
+  limits.each_with_index { |limit, index| File.write("#{powercap_zone(env)}/constraint_#{index}_power_limit_uw", "#{limit}\n") }
 end
 
 def sudo_calls(env)
@@ -593,7 +605,7 @@ DISABLE_THERMALD = %w[sudo systemctl disable --now thermald.service].freeze
 check('the laptop gets the power limit rule after thermald stops, and a second run needs no sudo', :laptop) do |repo, _home, _bin, env|
   assert configure_laptop(repo, env).empty?
   assert sudo_calls(env) == [DISABLE_THERMALD, *apply_rule_calls(repo, env)]
-  assert power_limits(env) == %w[90000000 120000000]
+  assert power_limits(env) == PLUGGED_IN_LIMITS
   assert File.read("#{env.fetch('SYSTEM_FIXTURE')}/udev-rules/#{RULE}") == File.read("#{repo}/data/system/etc/udev/rules.d/#{RULE}")
   first_run_count = commands(env).length
   configure_laptop(repo, env)
@@ -616,8 +628,49 @@ check('an installed rule is applied again, without installing it, when either li
     before = sudo_calls(env).length
     assert configure_laptop(repo, env).empty?
     assert sudo_calls(env).drop(before) == [RELOAD_RULES, trigger_call(env)]
-    assert power_limits(env) == %w[90000000 120000000]
+    assert power_limits(env) == PLUGGED_IN_LIMITS
   end
+end
+
+check('the laptop on battery gets the lower power limits, and a second run needs no sudo', :laptop) do |repo, _home, _bin, env|
+  File.write(charger_online_file(env), "0\n")
+  assert configure_laptop(repo, env).empty?
+  assert sudo_calls(env) == [DISABLE_THERMALD, *apply_rule_calls(repo, env)]
+  assert power_limits(env) == BATTERY_LIMITS
+  before = sudo_calls(env).length
+  configure_laptop(repo, env)
+  assert sudo_calls(env).length == before
+end
+
+check('a changed power source needs no sudo when the live limits followed it', :laptop) do |repo, _home, _bin, env|
+  configure_laptop(repo, env)
+  before = sudo_calls(env).length
+  [["0\n", BATTERY_LIMITS], ["1\n", PLUGGED_IN_LIMITS]].each do |online, limits|
+    File.write(charger_online_file(env), online)
+    write_power_limits(env, limits)
+    assert configure_laptop(repo, env).empty?
+    assert sudo_calls(env).length == before
+  end
+end
+
+check('limits of the other power source are replaced', :laptop) do |repo, _home, _bin, env|
+  configure_laptop(repo, env)
+  [["0\n", BATTERY_LIMITS], ["1\n", PLUGGED_IN_LIMITS]].each do |online, limits|
+    File.write(charger_online_file(env), online)
+    before = sudo_calls(env).length
+    assert configure_laptop(repo, env).empty?
+    assert sudo_calls(env).drop(before) == [RELOAD_RULES, trigger_call(env)]
+    assert power_limits(env) == limits
+  end
+end
+
+check('a missing charger gets the rule installed but not triggered', :laptop) do |repo, _home, _bin, env|
+  File.delete(charger_online_file(env))
+  assert configure_laptop(repo, env).empty?
+  assert sudo_calls(env) == [DISABLE_THERMALD, install_rule_call(repo, env), RELOAD_RULES]
+  before = sudo_calls(env).length
+  configure_laptop(repo, env)
+  assert sudo_calls(env).length == before
 end
 
 check('a missing powercap zone gets the rule installed but not triggered', :laptop) do |repo, _home, _bin, env|

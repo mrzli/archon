@@ -2,13 +2,22 @@
 
 The Lenovo Legion Pro 7 (Core Ultra 9 275HX) starts with its processor held to 30 W, which `thermald` only raises to 45 W for long load. Heavy work takes about twice as long as it needs to. On this model only, setup:
 
-- Installs a udev rule, `/etc/udev/rules.d/90-archon-laptop-power-limit.rules`, which sets 90 W for long load and 120 W for short bursts at every start.
+- Installs udev rules, `/etc/udev/rules.d/90-archon-laptop-power-limit.rules`, which set the limits below at every start and right after the charger is connected or disconnected.
 - Disables and stops `thermald`, which lowers the limits again. It stays installed.
-- Applies the rule again when the current limits differ from its values, and warns when that does not help.
+- Applies the rules again when the current limits differ from the ones for the current power source, and warns when that does not help. When they match, it needs no password for this.
+
+| Power source | Long load | Short bursts |
+| --- | --- | --- |
+| Plugged in | 90 W | 120 W |
+| Battery | 35 W | 60 W |
+
+Plugged in means that `ADP0`, the laptop's own charger connection, is online. Whether it is also online when charging over USB-C has not been checked.
 
 The processor's own overheating protection stays on without `thermald`.
 
 ## Why these limits
+
+### Plugged in
 
 Measured on 2026-12-29 on mains power, running `bin/dev check` in clones of one project. The limits are long load / short bursts.
 
@@ -21,14 +30,26 @@ Measured on 2026-12-29 on mains power, running `bin/dev check` in clones of one 
 
 Higher limits were no faster and ran hotter or louder.
 
+### On battery
+
+The lower limits save battery. 35 W is what the laptop drops to by itself: on 2026-12-30, the long load limit fell from 90 W to 35 W about half a minute after unplugging, while the one for short bursts stayed at 120 W. It was still 35 W five minutes after plugging in again, so the rules restore the higher limits. What lowers it is not known.
+
+60 W for short bursts is an estimate, not a measurement.
+
 ## Check the limits
 
 ```bash
+cat /sys/class/power_supply/ADP0/online
 cat /sys/class/powercap/intel-rapl-mmio:0/constraint_{0,1}_power_limit_uw
 systemctl is-enabled thermald
 ```
 
-The limits are in microwatts, so expect `90000000` and `120000000`, and `disabled` for `thermald`. The firmware has limits of its own, and the lower of the two applies.
+The first line is `1` when plugged in and `0` on battery. The limits after it are in microwatts:
+
+- Plugged in, expect `90000000` and `120000000`.
+- On battery, expect `35000000` and `60000000`.
+
+Check both power sources, and wait a minute after unplugging or plugging in to see that the limits stay. Expect `disabled` for `thermald`. The firmware has limits of its own, and the lower of the two applies.
 
 ## Undo
 

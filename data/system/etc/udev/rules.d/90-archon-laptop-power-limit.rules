@@ -1,6 +1,23 @@
 # Installed by Archon's setup. See docs/laptop-power-limit.md in the Archon repository.
-# Sets the processor's power limits, in microwatts, when the powercap zone appears:
-# 90 W for long load and 120 W for short bursts, on this laptop model only.
+# Sets the processor's power limits, in microwatts, by the power source, on this laptop model only.
+# constraint_0 is the limit for long load and constraint_1 the one for short bursts.
+
+# A charger that appears, or is connected or disconnected, makes the rules below run again. This also
+# covers a start where the powercap zone appears before the charger. When the charger appears first,
+# the zone's own event runs them. Do not wait for that event here, because udev may wait for this one.
+ACTION=="add|change", SUBSYSTEM=="power_supply", KERNEL=="ADP0", \
+  TEST=="/sys/class/powercap/intel-rapl-mmio:0", \
+  PROGRAM=="/usr/bin/grep -qxF 'Legion Pro 7 16IAX10H' /sys/class/dmi/id/product_version", \
+  RUN+="/usr/bin/udevadm trigger /sys/class/powercap/intel-rapl-mmio:0"
+
+# Plugged in: 90 W for long load and 120 W for short bursts.
 ACTION=="add|change", SUBSYSTEM=="powercap", KERNEL=="intel-rapl-mmio:0", \
   PROGRAM=="/usr/bin/grep -qxF 'Legion Pro 7 16IAX10H' /sys/class/dmi/id/product_version", \
+  PROGRAM=="/usr/bin/grep -qx 1 /sys/class/power_supply/ADP0/online", \
   ATTR{constraint_0_power_limit_uw}="90000000", ATTR{constraint_1_power_limit_uw}="120000000"
+
+# On battery: 35 W for long load and 60 W for short bursts.
+ACTION=="add|change", SUBSYSTEM=="powercap", KERNEL=="intel-rapl-mmio:0", \
+  PROGRAM=="/usr/bin/grep -qxF 'Legion Pro 7 16IAX10H' /sys/class/dmi/id/product_version", \
+  PROGRAM=="/usr/bin/grep -qx 0 /sys/class/power_supply/ADP0/online", \
+  ATTR{constraint_0_power_limit_uw}="35000000", ATTR{constraint_1_power_limit_uw}="60000000"
