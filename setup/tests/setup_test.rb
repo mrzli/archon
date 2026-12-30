@@ -736,18 +736,6 @@ check('a different installed nvidia-powerd drop-in is replaced and loaded', :lap
   assert File.read(installed) == File.read("#{repo}/data/system/etc/systemd/system/#{DROP_IN}")
 end
 
-check('an installed nvidia-powerd drop-in that systemd has not loaded is only loaded', :laptop) do |repo, _home, _bin, env|
-  configure_laptop(repo, env)
-  loaded = "#{env.fetch('SYSTEM_FIXTURE')}/loaded-systemd-units"
-  # systemd never read the drop-in, and then read an older version of it.
-  [-> { FileUtils.rm_r(loaded) }, -> { File.write("#{loaded}/#{DROP_IN}", "# old drop-in\n") }].each do |make_stale|
-    make_stale.call
-    before = sudo_calls(env).length
-    configure_laptop(repo, env)
-    assert sudo_calls(env).drop(before) == [RELOAD_UNITS]
-  end
-end
-
 check('the laptop without nvidia-powerd gets no drop-in', :laptop) do |repo, _home, _bin, env|
   File.write("#{env.fetch('SYSTEM_FIXTURE')}/nvidia-powerd-load-state", 'not-found')
   configure_laptop(repo, env)

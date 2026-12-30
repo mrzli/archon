@@ -48,9 +48,8 @@ end
 # nvidia-powerd changes the limit for long load after it starts, so a systemd drop-in applies the rules again after
 # every start. It takes effect from the service's next start, which setup leaves to the next restart of the laptop.
 def reapply_limits_after_nvidia_powerd(repo_root, systemd_unit_dir)
-  output = capture('systemctl', 'show', '--property=LoadState,DropInPaths,NeedDaemonReload', 'nvidia-powerd.service')
-  service = output.lines(chomp: true).to_h { |line| line.split('=', 2) }
-  if service.fetch('LoadState') != 'loaded'
+  load_state = capture('systemctl', 'show', '--property=LoadState', '--value', 'nvidia-powerd.service').strip
+  if load_state != 'loaded'
     log_info 'nvidia-powerd is not installed or cannot start; skipping its drop-in'
     return
   end
@@ -58,9 +57,7 @@ def reapply_limits_after_nvidia_powerd(repo_root, systemd_unit_dir)
   name = 'nvidia-powerd.service.d/10-archon-laptop-power-limit.conf'
   destination = File.join(systemd_unit_dir, name)
   installed = install_system_file(File.join(repo_root, 'data/system/etc/systemd/system', name), destination)
-  # An earlier run may have stopped between installing the drop-in and loading it.
-  loaded = service.fetch('DropInPaths').split.include?(destination) && service.fetch('NeedDaemonReload') == 'no'
-  run 'sudo', 'systemctl', 'daemon-reload' unless installed && loaded
+  run 'sudo', 'systemctl', 'daemon-reload' unless installed
 end
 
 # The attributes the rules write and their values, by the charger state each rule matches, so that the rule file is

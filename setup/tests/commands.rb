@@ -111,15 +111,8 @@ when 'systemctl'
   if %w[is-enabled is-active].include?(ARGV.first)
     exit(File.read("#{state}/#{ARGV.first}").strip == 'yes' ? 0 : 1)
   end
-  if ARGV.first == 'show' && ARGV.last == 'nvidia-powerd.service'
-    drop_ins = 'nvidia-powerd.service.d/*.conf'
-    # What systemd read at the last daemon-reload, and what is installed now.
-    loaded, installed = %w[loaded-systemd-units systemd-units].map do |directory|
-      Dir[drop_ins, base: "#{state}/#{directory}"].to_h { |path| [path, File.read("#{state}/#{directory}/#{path}")] }
-    end
-    puts "LoadState=#{File.read("#{state}/nvidia-powerd-load-state").strip}",
-         "DropInPaths=#{loaded.keys.map { |path| "#{state}/systemd-units/#{path}" }.join(' ')}",
-         "NeedDaemonReload=#{loaded == installed ? 'no' : 'yes'}"
+  if ARGV == %w[show --property=LoadState --value nvidia-powerd.service]
+    puts File.read("#{state}/nvidia-powerd-load-state")
   end
   started = "#{state}/user-docker-started"
   if ARGV[0, 3] == %w[--user show docker.service]
@@ -143,10 +136,7 @@ when 'sudo'
     File.write("#{ARGV.last}/constraint_1_power_limit_uw", plugged_in ? "120000000\n" : "60000000\n")
   elsif ARGV.first == 'loginctl'
     File.write("#{state}/linger", 'yes')
-  elsif ARGV == %w[systemctl daemon-reload]
-    FileUtils.rm_rf("#{state}/loaded-systemd-units")
-    FileUtils.cp_r("#{state}/systemd-units", "#{state}/loaded-systemd-units")
-  elsif ARGV.first == 'systemctl'
+  elsif ARGV[0, 2] == %w[systemctl disable]
     %w[is-enabled is-active].each { |property| File.write("#{state}/#{property}", 'no') }
   elsif ARGV.first == 'gpasswd'
     File.write("#{state}/groups", 'developer wheel')
