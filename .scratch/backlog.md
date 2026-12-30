@@ -9,35 +9,47 @@ untracked `.claude/settings.local.json`.
 
 ## 8. Retest the NVIDIA freeze when external monitors wake
 
-Added 2026-12-10. Highest priority.
+Added 2026-12-10. Highest priority. Retest started 2026-12-30, check the result
+on 2027-01-01.
 
 Remind at session start.
 
 The desktop froze permanently, needing a forced reboot, when two external
-monitors on the NVIDIA GPU woke from idle after the screen had locked. No
-suspend was involved. The trace showed the driver stuck in its DIFR prefetch
-code (`nvDIFRPrefetchSurfaces`). The user reported it on
+monitors woke from idle after the screen had locked. No suspend was involved.
+This happened three times between 2026-11-08 and 2026-11-14, not on every wake.
+The trace showed the driver stuck in its DIFR prefetch code
+(`nvDIFRPrefetchSurfaces`). The user reported it on
 [NVIDIA open-gpu-kernel-modules#1205](https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1205),
 where NVIDIA's maintainer said on 2026-12-08 that the complete DIFR fix is in
-driver 620.85.02 and later, and closed the issue. The user promised there to
-retest and report back.
+driver 620.85.02 and later. The maintainer wrote "Closing for now", but the
+issue was still open on 2026-12-30. The user promised there to retest and report
+back.
 
-Omarchy 4.6.1 ships 620.85.02 (`linux-omarchy-nvidia-open 1:7.3.6-17`). The
-update is installed and waits for a restart.
+The report says that both monitors were on the NVIDIA GPU. On 2026-12-30, only
+HDMI-A-1 was, and DP-2 was on the Intel GPU. The report names the same ports, so
+the setup was probably the same then.
+
+Result so far, on driver 620.85.02 with both monitors connected: one valid wake
+on 2026-12-30 at 22:25:54, after the GPU was powered down for about 3 minutes.
+There was no freeze and no driver error.
 
 Steps:
 
-1. Restart, then confirm that `pacman -Q linux-omarchy-nvidia-open` shows
-   `1:7.3.6-17` or later and that `cat /sys/module/nvidia/version` shows
-   620.85.02 or later.
-2. Connect both external monitors and let the screen lock and the displays turn
-   off from idle several times.
-3. If it freezes again, collect the hung-task traces from the previous boot's
-   kernel log (`sudo journalctl -k -b -1`) and report on NVIDIA#1205.
-   Otherwise, post a short note there that 620.85.02 fixed it.
+1. Use the machine normally with both monitors for a day or two, and let the
+   screen lock and the displays turn off from idle.
+2. On 2027-01-01, count the valid wakes and look for freeze traces since
+   2026-12-30. A wake is valid when the displays were off long enough for the
+   GPU to power down. The kernel then logs
+   `nvidia 0000:02:00.0: Enabling HDA controller` when the monitors wake. Count
+   only wakes with HDMI-A-1 connected.
+3. If it froze, collect the hung-task traces from the affected boot's kernel log
+   (`journalctl -k -b -1` for the previous boot) and draft a report for
+   NVIDIA#1205. Otherwise, draft a short note there with the driver version and
+   the number of valid wakes. The user approves either text before it is posted.
 
 The matching Omarchy report from another hybrid Intel and NVIDIA laptop,
-[omarchy#18603](https://github.com/omacom/omarchy/issues/18603), is still open.
+[omarchy#18603](https://github.com/omacom/omarchy/issues/18603), was still open
+on 2026-12-30.
 
 ## 1. Protection against package supply-chain attacks
 
