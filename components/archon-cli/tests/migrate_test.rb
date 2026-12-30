@@ -71,13 +71,28 @@ test('status lists waiting and finished migrations with their times and runs not
     now = -> { Time.new(2026, 3, 4, 5, 6, 7, '+01:00') }
     status, = capture { Archon::Migrate.run_migrate(['run'], home: home, state_home: state_home, now: now) }
     equal 0, status
-    equal [{ 'name' => FIRST, 'finished_at' => '2026-03-04T05:06:07+01:00' }], JSON.parse(File.read(record_path(fixture)))
+    equal [{ 'name' => FIRST, 'finished_at' => '2026-03-04T04:06:07Z' }], JSON.parse(File.read(record_path(fixture)))
 
     migration(fixture, SECOND)
-    result = run_archon(%w[migrate status])
+    # A zone nine hours ahead of UTC.
+    result = run_archon(%w[migrate status], { 'TZ' => 'JST-9' })
     equal 0, result[:status]
-    equal "Waiting:\n  #{SECOND}\nFinished:\n  #{FIRST}  2026-03-04 05:06\n", result[:stdout]
+    equal "Waiting:\n  #{SECOND}\nFinished:\n  #{FIRST}  2026-03-04 13:06\n", result[:stdout]
     equal [FIRST], ran(fixture)
+  end
+end
+
+test('status shows a time recorded with another offset in local time') do
+  fixture do |fixture|
+    migration(fixture, FIRST)
+    FileUtils.mkdir_p(File.dirname(record_path(fixture)))
+    File.write(record_path(fixture), JSON.generate([{ 'name' => FIRST, 'finished_at' => '2026-03-04T23:06:07-05:00' }]))
+    status, output, = capture do
+      Archon::Migrate.run_migrate(['status'], home: fixture[:home], state_home: ENV['XDG_STATE_HOME'],
+                                              to_local: ->(time) { time.getlocal('+02:00') })
+    end
+    equal 0, status
+    equal "No migrations are waiting.\nFinished:\n  #{FIRST}  2026-03-05 06:06\n", output
   end
 end
 

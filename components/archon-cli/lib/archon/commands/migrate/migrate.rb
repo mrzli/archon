@@ -28,17 +28,18 @@ module Archon
       entry: ->(arguments, _) { Migrate.run_migrate(arguments) },
       commands: [
         { name: 'run', summary: 'Run the migrations this machine has not run yet', help_words: CommandLine::HELP_FLAGS,
-          run: ->(_, context) { Migrate.apply(**context) } },
+          run: ->(_, context) { Migrate.apply(**context.slice(:home, :state_home, :run, :now)) } },
         { name: 'status', summary: 'List waiting and finished migrations without running any',
           help_words: CommandLine::HELP_FLAGS,
-          run: ->(_, context) { Migrate.show_status(**context.slice(:home, :state_home)) } },
+          run: ->(_, context) { Migrate.show_status(**context.slice(:home, :state_home, :to_local)) } },
         { name: 'help', hidden: true, kind: :help, target: true }
       ]
     }.freeze
 
     def run_migrate(arguments, home: Dir.home, state_home: ENV['XDG_STATE_HOME'], run: Shared.method(:run_process),
-                    now: Time.method(:now))
-      CommandLine.run(COMMAND, arguments, { home: home, state_home: state_home, run: run, now: now })
+                    now: Time.method(:now), to_local: :getlocal.to_proc)
+      CommandLine.run(COMMAND, arguments,
+                      { home: home, state_home: state_home, run: run, now: now, to_local: to_local })
     end
 
     # The names of the migrations this machine has not run, in the order they run.
@@ -59,7 +60,7 @@ module Archon
         result = run.call('bash', [File.join(migrations_directory(home), name)], stdio: :inherit)
         failure = Shared.process_failure(result, 'bash')
         raise "#{name}: #{failure}" if failure
-        record += [{ 'name' => name, 'finished_at' => now.call.iso8601 }]
+        record += [{ 'name' => name, 'finished_at' => now.call.getutc.iso8601 }]
         begin
           Shared.write_json(path, record)
         rescue StandardError => error
@@ -73,7 +74,7 @@ module Archon
       1
     end
 
-    def show_status(home:, state_home:)
+    def show_status(home:, state_home:, to_local:)
       names = migration_names(home)
       record = load_record(record_path(home, state_home))
       waiting = not_recorded(names, record)
@@ -88,7 +89,8 @@ module Archon
         width = finished.map(&:length).max
         puts 'Finished:'
         finished.each do |name|
-          puts "  #{name.ljust(width)}  #{Time.iso8601(times.fetch(name)).strftime('%Y-%m-%d %H:%M')}"
+          finished_at = to_local.call(Time.iso8601(times.fetch(name)))
+          puts "  #{name.ljust(width)}  #{finished_at.strftime('%Y-%m-%d %H:%M')}"
         end
       end
       0

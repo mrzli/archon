@@ -690,7 +690,7 @@ check('setup counts the waiting migrations and says nothing when none wait', :cl
   record = "#{home}/.local/state/archon/migrations.json"
   FileUtils.mkdir_p(File.dirname(record))
   finished = %w[2026-01-05-first.sh 2026-02-01-second.sh].map do |name|
-    { 'name' => name, 'finished_at' => '2026-03-04T05:06:07+01:00' }
+    { 'name' => name, 'finished_at' => '2026-03-04T04:06:07Z' }
   end
   File.write(record, JSON.generate(finished.take(1)))
   assert notice.call == "\n1 migration is waiting. Run: arc migrate run\n"
