@@ -221,6 +221,8 @@ desktop, over `ssh desktop` or with `herdr --remote desktop`.
 
 Added 2026-12-30. For the user to check.
 
+Remind at session start.
+
 Archon is getting a change that makes the laptop's processor power limits follow
 the charger, on the branch `power-limit-by-source`. A live test covers plugging
 in and unplugging, but not the start of the laptop.
