@@ -1,5 +1,7 @@
 # Omarchy's default prompt, plus a hostname badge that shows only over SSH, so a
 # terminal on another machine does not look like a local one.
+# Copied from /usr/share/omarchy/config/starship.toml. Compare with that file after
+# an Omarchy update.
 add_newline = true
 command_timeout = 200
 format = "$hostname[$directory$git_branch$git_status]($style)$character"
