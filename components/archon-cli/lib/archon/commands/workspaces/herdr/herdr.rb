@@ -76,7 +76,11 @@ module Archon
       FileUtils.mkdir_p(state_directory)
       log = File.join(state_directory, 'workspaces-herdr-server.log')
       File.open(log, File::WRONLY | File::CREAT | File::APPEND, 0o600) do |output|
-        environment = %w[HERDR_ENV HERDR_SOCKET_PATH HERDR_WORKSPACE_ID HERDR_TAB_ID HERDR_PANE_ID]
+        # The server outlives the SSH login that may have started it, so with the login's
+        # variables its panes would show the prompt's SSH badge at the wrong time.
+        # SSH_AUTH_SOCK stays, because Git and SSH use it.
+        environment = %w[HERDR_ENV HERDR_SOCKET_PATH HERDR_WORKSPACE_ID HERDR_TAB_ID HERDR_PANE_ID
+                         SSH_CONNECTION SSH_CLIENT SSH_TTY]
           .to_h { |key| [key, nil] }
         pid = Process.spawn(environment, 'setsid', 'herdr', '--session', SESSION, 'server',
                             in: File::NULL, out: output, err: output)

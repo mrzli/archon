@@ -178,3 +178,63 @@ test('real Herdr start closes only the unchecked workspace and leaves other and 
     end
   end
 end
+
+test('real Herdr panes do not keep the SSH login that started the server or opened them') do
+  fixture do |fixture|
+    # Herdr gives its panes an agent socket of its own, so what the server was given is recorded here.
+    server_environment = File.join(fixture[:root], 'server-environment')
+    write_executable(File.join(fixture[:bin], 'herdr'), <<~SH)
+      #!/bin/sh
+      [ "$3" = server ] && env -0 > '#{server_environment}'
+      exec /usr/bin/herdr "$@"
+    SH
+    ENV['XDG_RUNTIME_DIR'] = File.join(fixture[:root], 'runtime')
+    FileUtils.mkdir_p(ENV['XDG_RUNTIME_DIR'])
+    config = File.join(ENV.fetch('XDG_CONFIG_HOME'), 'herdr')
+    FileUtils.mkdir_p(config)
+    File.write(File.join(config, 'config.toml'), <<~TOML)
+      onboarding = false
+      [terminal]
+      default_shell = '/bin/bash'
+      [keys]
+      new_tab = 'alt+n'
+      [ui]
+      prompt_new_tab_name = false
+    TOML
+    write_executable(File.join(fixture[:bin], 'claude'), "#!/bin/sh\nexec sleep 60\n")
+    workspace_directory(fixture, 'cloned/project')
+    capture = Archon::Workspaces.method(:capture_command)
+    invoke = ->(arguments) { Archon::Herdr.request('archon', arguments, capture) }
+    login = { 'SSH_CONNECTION' => '192.0.2.1 50000 192.0.2.2 22', 'SSH_CLIENT' => '192.0.2.1 50000 22', 'SSH_TTY' => '/dev/pts/99' }
+    agent = { 'SSH_AUTH_SOCK' => File.join(fixture[:root], 'agent.sock') }
+    read_environment = ->(path) { File.read(path).split("\0").to_h { |entry| entry.split('=', 2) } }
+    pane_environment = lambda do |pane|
+      path = File.join(fixture[:root], "environment-#{pane['tab_id'].gsub(/\W/, '-')}")
+      invoke.call(['pane', 'run', pane['pane_id'], "env -0 > '#{path}.part' && mv '#{path}.part' '#{path}'"])
+      Timeout.timeout(10) { sleep 0.05 until File.exist?(path) }
+      read_environment.call(path)
+    end
+    begin
+      workspace_terminal(%w[w h start], environment: login.merge(agent)) do |terminal, wait, _|
+        wait.call('Choose projects')
+        terminal.write(" \r")
+        server_log = File.join(config, 'sessions/archon/herdr-server.log')
+        Timeout.timeout(10) { sleep 0.05 until File.exist?(server_log) && File.read(server_log).include?('client connected') }
+        workspace = invoke.call(%w[workspace list]).fetch('workspaces').first['workspace_id']
+        list = ->(kind) { invoke.call([kind, 'list', '--workspace', workspace]).fetch("#{kind}s") }
+        tabs = list.call('tab')
+        shell = tabs.find { |tab| tab['label'] == 'shell' }['tab_id']
+        terminal.write("\en")
+        Timeout.timeout(10) { sleep 0.05 until list.call('tab').length == tabs.length + 1 }
+        opened = (list.call('tab').map { |tab| tab['tab_id'] } - tabs.map { |tab| tab['tab_id'] }).first
+        [shell, opened].each do |tab|
+          equal({}, pane_environment.call(list.call('pane').find { |pane| pane['tab_id'] == tab }).slice(*login.keys))
+        end
+        equal agent, read_environment.call(server_environment).slice(*login.keys, *agent.keys)
+        capture.call('herdr', ['--session', 'archon', 'session', 'stop', 'archon', '--json'])
+      end
+    ensure
+      capture.call('herdr', ['--session', 'archon', 'session', 'stop', 'archon', '--json'])
+    end
+  end
+end
