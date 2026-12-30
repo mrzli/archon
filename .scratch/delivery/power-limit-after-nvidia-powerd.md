@@ -21,7 +21,13 @@ The user approved this fix on 2026-12-30. Base commit: 9543c25. Branch:
   `setup/tests/`, `docs/laptop-power-limit.md`.
 - Depends on: nothing.
 - Model: Opus, because how the delayed step runs leaves design details open.
-- Status: in progress.
-- Times: started 2026-12-30 16:57.
+- Status: integrated.
+- Commits: cb726e4, 3cfdd5e, 0b0380a.
+- Times: started 2026-12-30 16:57, integrated 2026-12-30 17:03, 6 min.
+  Implementer's first run 290 s.
+- Measurements: Opus. No restarts. Review on Opus 5.6, 38 s: 0 blocking,
+  0 major, 0 minor, 2 nits, 1 fix round. The main agent then had a check that
+  relied on undocumented systemd properties removed. Review of that, 16 s: no
+  findings. First checks passed. 122k tokens for the first run.
 - Live test, for the user after integration: run setup, start on battery and
   check the limits, and check them under GPU load on battery.
