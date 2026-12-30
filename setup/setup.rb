@@ -5,7 +5,7 @@ require_relative 'docker'
 require_relative 'codex'
 require_relative 'laptop_power_limit'
 
-def setup(product_version_file:, udev_rules_dir:, powercap_zone:, charger_online_file:)
+def setup(product_version_file:, udev_rules_dir:, systemd_unit_dir:, powercap_zone:, charger_online_file:)
   return unless parse_options
 
   repo_root = File.expand_path('..', __dir__)
@@ -30,6 +30,7 @@ def setup(product_version_file:, udev_rules_dir:, powercap_zone:, charger_online
   configure_voice_ai
   configure_rootless_docker(home)
   configure_laptop_power_limit(repo_root, product_version: product_version, udev_rules_dir: udev_rules_dir,
+                                          systemd_unit_dir: systemd_unit_dir,
                                           powercap_zone: powercap_zone, charger_online_file: charger_online_file)
   install_archon_cli(repo_root, home)
   install_user_skills(home)

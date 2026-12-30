@@ -2,7 +2,8 @@
 
 The Lenovo Legion Pro 7 (Core Ultra 9 275HX) starts with its processor held to 30 W, which `thermald` only raises to 45 W for long load. Heavy work takes about twice as long as it needs to. On this model only, setup:
 
-- Installs udev rules, `/etc/udev/rules.d/90-archon-laptop-power-limit.rules`, which set the limits below at every start and right after the charger is connected or disconnected.
+- Installs udev rules, `/etc/udev/rules.d/90-archon-laptop-power-limit.rules`, which set the limits below when the laptop starts and right after the charger is connected or disconnected.
+- Installs a systemd drop-in, `/etc/systemd/system/nvidia-powerd.service.d/10-archon-laptop-power-limit.conf`, which applies the rules again 30 seconds after every start of `nvidia-powerd`. It takes effect when the laptop is next restarted. Setup skips it when `nvidia-powerd` is not installed.
 - Disables and stops `thermald`, which lowers the limits again. It stays installed.
 - Applies the rules again when the current limits differ from the ones for the current power source, and warns when that does not help. When they match, it needs no password for this.
 
@@ -36,6 +37,14 @@ The lower limits save battery. 35 W is what the laptop drops to by itself: on 20
 
 60 W for short bursts is an estimate, not a measurement.
 
+## Why the rules run again after nvidia-powerd
+
+`nvidia-powerd` is NVIDIA's service that shifts power between the processor and the graphics card. Omarchy enables it, and setup leaves it enabled. On battery, it raises the limit for long load from 35 W to 45 W after it starts, which happens after the rules have set the limits. Measured on 2026-12-30, 5 seconds after restarting it, the limit was already 45 W. Applying the rules again brought back 35 W, which stayed for the 2.5 minutes watched.
+
+The service gives no signal when it has changed the limit, so the drop-in waits a fixed time. 30 seconds leaves room for a slower change while the laptop starts, and costs only a few seconds more at 45 W. A timer does the waiting, so neither `nvidia-powerd` nor the laptop's start is held up.
+
+Not known is whether `nvidia-powerd` also changes the limit later, such as while the graphics card is busy.
+
 ## Check the limits
 
 ```bash
@@ -49,7 +58,7 @@ The first line is `1` when plugged in and `0` on battery. The limits after it ar
 - Plugged in, expect `90000000` and `120000000`.
 - On battery, expect `35000000` and `60000000`.
 
-Check both power sources, and wait a minute after unplugging or plugging in to see that the limits stay. Also unplug, plug in again after about 20 seconds, and check a minute later that the higher limits are still set. Expect `disabled` for `thermald`. The firmware has limits of its own, and the lower of the two applies.
+Check both power sources, and wait a minute after unplugging or plugging in to see that the limits stay. Also unplug, plug in again after about 20 seconds, and check a minute later that the higher limits are still set. Also restart the laptop on battery, and check a minute after it has started. Expect `disabled` for `thermald`. The firmware has limits of its own, and the lower of the two applies.
 
 ## Undo
 
@@ -57,6 +66,7 @@ Remove the `configure_laptop_power_limit` call from `setup/setup.rb`, or the nex
 
 ```bash
 sudo rm /etc/udev/rules.d/90-archon-laptop-power-limit.rules
+sudo rm /etc/systemd/system/nvidia-powerd.service.d/10-archon-laptop-power-limit.conf
 sudo udevadm control --reload
 sudo systemctl enable thermald
 reboot

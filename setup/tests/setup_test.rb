@@ -550,9 +550,14 @@ end
 
 LAPTOP = 'Legion Pro 7 16IAX10H'
 RULE = '90-archon-laptop-power-limit.rules'
+DROP_IN = 'nvidia-powerd.service.d/10-archon-laptop-power-limit.conf'
 
 def powercap_zone(env)
   "#{env.fetch('SYSTEM_FIXTURE')}/powercap-zone"
+end
+
+def systemd_unit_dir(env)
+  "#{env.fetch('SYSTEM_FIXTURE')}/systemd-units"
 end
 
 def charger_online_file(env)
@@ -566,7 +571,8 @@ BATTERY_LIMITS = %w[35000000 60000000].freeze
 def configure_laptop(repo, env, product_version: LAPTOP)
   rules = "#{env.fetch('SYSTEM_FIXTURE')}/udev-rules"
   operation = "configure_laptop_power_limit(repo, product_version: #{product_version.inspect}, " \
-              "udev_rules_dir: #{rules.inspect}, powercap_zone: #{powercap_zone(env).inspect}, " \
+              "udev_rules_dir: #{rules.inspect}, systemd_unit_dir: #{systemd_unit_dir(env).inspect}, " \
+              "powercap_zone: #{powercap_zone(env).inspect}, " \
               "charger_online_file: #{charger_online_file(env).inspect})"
   _, error, status = run_operation(repo, env, operation)
   assert status.success?, error
@@ -586,7 +592,7 @@ def sudo_calls(env)
 end
 
 def install_rule_call(repo, env)
-  ['sudo', 'install', '-m', '644', "#{repo}/data/system/etc/udev/rules.d/#{RULE}",
+  ['sudo', 'install', '-D', '-m', '644', "#{repo}/data/system/etc/udev/rules.d/#{RULE}",
    "#{env.fetch('SYSTEM_FIXTURE')}/udev-rules/#{RULE}"]
 end
 
@@ -600,11 +606,18 @@ def apply_rule_calls(repo, env)
   [install_rule_call(repo, env), RELOAD_RULES, trigger_call(env)]
 end
 
+RELOAD_UNITS = %w[sudo systemctl daemon-reload].freeze
+
+def apply_drop_in_calls(repo, env)
+  [['sudo', 'install', '-D', '-m', '644', "#{repo}/data/system/etc/systemd/system/#{DROP_IN}",
+    "#{systemd_unit_dir(env)}/#{DROP_IN}"], RELOAD_UNITS]
+end
+
 DISABLE_THERMALD = %w[sudo systemctl disable --now thermald.service].freeze
 
 check('the laptop gets the power limit rules after thermald stops, and a second run needs no sudo', :laptop) do |repo, _home, _bin, env|
   assert configure_laptop(repo, env).empty?
-  assert sudo_calls(env) == [DISABLE_THERMALD, *apply_rule_calls(repo, env)]
+  assert sudo_calls(env) == [DISABLE_THERMALD, *apply_rule_calls(repo, env), *apply_drop_in_calls(repo, env)]
   assert power_limits(env) == PLUGGED_IN_LIMITS
   assert File.read("#{env.fetch('SYSTEM_FIXTURE')}/udev-rules/#{RULE}") == File.read("#{repo}/data/system/etc/udev/rules.d/#{RULE}")
   first_run_count = commands(env).length
@@ -617,7 +630,7 @@ check('a different installed power limit rules file is replaced and applied', :l
   %w[is-enabled is-active].each { |property| File.write("#{state}/#{property}", 'no') }
   File.write("#{state}/udev-rules/#{RULE}", "# old rule\n")
   configure_laptop(repo, env)
-  assert sudo_calls(env) == apply_rule_calls(repo, env)
+  assert sudo_calls(env) == [*apply_rule_calls(repo, env), *apply_drop_in_calls(repo, env)]
   assert File.read("#{state}/udev-rules/#{RULE}") == File.read("#{repo}/data/system/etc/udev/rules.d/#{RULE}")
 end
 
@@ -635,7 +648,7 @@ end
 check('the laptop on battery gets the lower power limits, and a second run needs no sudo', :laptop) do |repo, _home, _bin, env|
   File.write(charger_online_file(env), "0\n")
   assert configure_laptop(repo, env).empty?
-  assert sudo_calls(env) == [DISABLE_THERMALD, *apply_rule_calls(repo, env)]
+  assert sudo_calls(env) == [DISABLE_THERMALD, *apply_rule_calls(repo, env), *apply_drop_in_calls(repo, env)]
   assert power_limits(env) == BATTERY_LIMITS
   before = sudo_calls(env).length
   configure_laptop(repo, env)
@@ -667,7 +680,7 @@ end
 check('a missing charger gets the rules installed but not triggered', :laptop) do |repo, _home, _bin, env|
   File.delete(charger_online_file(env))
   assert configure_laptop(repo, env).empty?
-  assert sudo_calls(env) == [DISABLE_THERMALD, install_rule_call(repo, env), RELOAD_RULES]
+  assert sudo_calls(env) == [DISABLE_THERMALD, install_rule_call(repo, env), RELOAD_RULES, *apply_drop_in_calls(repo, env)]
   before = sudo_calls(env).length
   configure_laptop(repo, env)
   assert sudo_calls(env).length == before
@@ -676,7 +689,7 @@ end
 check('a missing powercap zone gets the rules installed but not triggered', :laptop) do |repo, _home, _bin, env|
   FileUtils.rm_r(powercap_zone(env))
   assert configure_laptop(repo, env).empty?
-  assert sudo_calls(env) == [DISABLE_THERMALD, install_rule_call(repo, env), RELOAD_RULES]
+  assert sudo_calls(env) == [DISABLE_THERMALD, install_rule_call(repo, env), RELOAD_RULES, *apply_drop_in_calls(repo, env)]
   before = sudo_calls(env).length
   configure_laptop(repo, env)
   assert sudo_calls(env).length == before
@@ -685,7 +698,7 @@ end
 check('limits that stay wrong after the trigger only warn', :laptop) do |repo, _home, _bin, env|
   warning = configure_laptop(repo, env.merge('RULE_DOES_NOTHING' => '1'))
   assert warning.include?('The power limits are still not set'), warning
-  assert sudo_calls(env).last == trigger_call(env)
+  assert sudo_calls(env).last(3) == [trigger_call(env), *apply_drop_in_calls(repo, env)]
 end
 
 check('thermald that is only enabled or only running is disabled', :laptop) do |repo, _home, _bin, env|
@@ -699,17 +712,66 @@ check('thermald that is only enabled or only running is disabled', :laptop) do |
   end
 end
 
-check('the laptop without thermald only gets the power limit rules', :laptop) do |repo, _home, _bin, env|
+check('the laptop without thermald gets the power limit rules and the drop-in', :laptop) do |repo, _home, _bin, env|
   # systemctl fails both checks for a unit that does not exist.
   %w[is-enabled is-active].each { |property| File.write("#{env.fetch('SYSTEM_FIXTURE')}/#{property}", 'not-found') }
   configure_laptop(repo, env)
-  assert sudo_calls(env) == apply_rule_calls(repo, env)
+  assert sudo_calls(env) == [*apply_rule_calls(repo, env), *apply_drop_in_calls(repo, env)]
 end
 
-check('another model keeps its power limits and thermald', :laptop) do |repo, _home, _bin, env|
+check('another model keeps its power limits, thermald and nvidia-powerd', :laptop) do |repo, _home, _bin, env|
   configure_laptop(repo, env, product_version: 'XPS 14 9440')
   assert commands(env).empty?
   assert Dir.empty?("#{env.fetch('SYSTEM_FIXTURE')}/udev-rules")
+  assert Dir.empty?(systemd_unit_dir(env))
+end
+
+check('a different installed nvidia-powerd drop-in is replaced and loaded', :laptop) do |repo, _home, _bin, env|
+  configure_laptop(repo, env)
+  installed = "#{systemd_unit_dir(env)}/#{DROP_IN}"
+  File.write(installed, "# old drop-in\n")
+  before = sudo_calls(env).length
+  configure_laptop(repo, env)
+  assert sudo_calls(env).drop(before) == apply_drop_in_calls(repo, env)
+  assert File.read(installed) == File.read("#{repo}/data/system/etc/systemd/system/#{DROP_IN}")
+end
+
+check('an installed nvidia-powerd drop-in that systemd has not loaded is only loaded', :laptop) do |repo, _home, _bin, env|
+  configure_laptop(repo, env)
+  loaded = "#{env.fetch('SYSTEM_FIXTURE')}/loaded-systemd-units"
+  # systemd never read the drop-in, and then read an older version of it.
+  [-> { FileUtils.rm_r(loaded) }, -> { File.write("#{loaded}/#{DROP_IN}", "# old drop-in\n") }].each do |make_stale|
+    make_stale.call
+    before = sudo_calls(env).length
+    configure_laptop(repo, env)
+    assert sudo_calls(env).drop(before) == [RELOAD_UNITS]
+  end
+end
+
+check('the laptop without nvidia-powerd gets no drop-in', :laptop) do |repo, _home, _bin, env|
+  File.write("#{env.fetch('SYSTEM_FIXTURE')}/nvidia-powerd-load-state", 'not-found')
+  configure_laptop(repo, env)
+  assert sudo_calls(env) == [DISABLE_THERMALD, *apply_rule_calls(repo, env)]
+  assert Dir.empty?(systemd_unit_dir(env))
+end
+
+check('the nvidia-powerd drop-in is valid and triggers the zone that setup compares', :none) do |_repo, home, _bin, _env|
+  drop_in = "#{REPO_ROOT}/data/system/etc/systemd/system/#{DROP_IN}"
+  # A stand-in for the service, so that the check does not depend on the NVIDIA driver being installed.
+  service = "#{home}/nvidia-powerd.service"
+  File.write(service, "[Service]\nExecStart=/usr/bin/true\n")
+  FileUtils.mkdir_p("#{service}.d")
+  FileUtils.cp(drop_in, "#{service}.d")
+  output, status = Open3.capture2e('systemd-analyze', 'verify', '--recursive-errors=no', service)
+  assert status.success? && output.empty?, output
+
+  zone = File.read("#{REPO_ROOT}/setup/main.rb")[/powercap_zone: '([^']+)'/, 1]
+  commands = File.read(drop_in).gsub(/\\\n\s*/, '').lines(chomp: true).grep(/\AExec/)
+  assert commands.length == 1
+  # Without "-", a failure would stop nvidia-powerd. Without the timer, the wait would hold up the start.
+  assert commands.first.start_with?('ExecStartPost=-/usr/bin/systemd-run --no-block '), commands.first
+  assert commands.first.include?(' --on-active='), commands.first
+  assert commands.first.end_with?(" /usr/bin/udevadm trigger #{zone}"), commands.first
 end
 
 check('the power limit rules are valid, and follow the zone and the charger that setup compares', :none) do |_repo, _home, _bin, _env|
@@ -739,7 +801,7 @@ check('setup reads the model and configures the laptop', :full) do |repo, _home,
   File.write("#{env.fetch('SYSTEM_FIXTURE')}/product_version", "#{LAPTOP}\n")
   _, error, status = run_setup(repo, env)
   assert status.success?, error
-  assert apply_rule_calls(repo, env).all? { |call| commands(env).include?(call) }
+  assert [*apply_rule_calls(repo, env), *apply_drop_in_calls(repo, env)].all? { |call| commands(env).include?(call) }
 end
 
 def write_migration(home, name, body = '')

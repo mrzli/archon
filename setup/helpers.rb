@@ -1,3 +1,5 @@
+require 'fileutils'
+
 def log_step(message)
   puts "\n==> #{message}"
 end
@@ -26,6 +28,14 @@ end
 
 def package_installed?(package)
   system('pacman', '-Q', package, out: File::NULL, err: File::NULL)
+end
+
+# Installs a file outside the home directory, with its parent directories, unless the same file is already there.
+# Returns whether it was already there.
+def install_system_file(source, destination)
+  installed = File.file?(destination) && FileUtils.identical?(source, destination)
+  run 'sudo', 'install', '-D', '-m', '644', source, destination unless installed
+  installed
 end
 
 def path_exists?(path)
