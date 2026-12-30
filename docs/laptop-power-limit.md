@@ -41,7 +41,7 @@ The lower limits save battery. 35 W is what the laptop drops to by itself: on 20
 
 `nvidia-powerd` is NVIDIA's service that shifts power between the processor and the graphics card. Omarchy enables it, and setup leaves it enabled. On battery, it raises the limit for long load from 35 W to 45 W after it starts, which happens after the rules have set the limits. Measured on 2026-12-30, 5 seconds after restarting it, the limit was already 45 W. Applying the rules again brought back 35 W, which stayed for the 2.5 minutes watched.
 
-The service gives no signal when it has changed the limit, so the drop-in waits a fixed time. 30 seconds leaves room for a slower change while the laptop starts, and costs only a few seconds more at 45 W. A timer does the waiting, so neither `nvidia-powerd` nor the laptop's start is held up.
+The service gives no signal when it has changed the limit, so the drop-in waits a fixed time. 30 seconds leaves room for a slower change while the laptop starts, and costs at most about half a minute at 45 W after each start. A timer does the waiting, so neither `nvidia-powerd` nor the laptop's start is held up.
 
 Not known is whether `nvidia-powerd` also changes the limit later, such as while the graphics card is busy.
 
