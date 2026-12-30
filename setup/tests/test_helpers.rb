@@ -98,14 +98,13 @@ def prepare_files(repo, home, _root)
 end
 
 def prepare_laptop(repo, _home, root)
-  FileUtils.mkdir_p(["#{repo}/data", "#{root}/udev-rules", "#{root}/systemd-units", "#{root}/powercap-zone"])
+  FileUtils.mkdir_p(["#{repo}/data", "#{root}/udev-rules", "#{root}/powercap-zone"])
   # The limits the laptop starts with.
   File.write("#{root}/powercap-zone/constraint_0_power_limit_uw", "30000000\n")
   File.write("#{root}/powercap-zone/constraint_1_power_limit_uw", "30000000\n")
   File.write("#{root}/charger-online", "1\n")
   FileUtils.cp_r("#{REPO_ROOT}/data/system", "#{repo}/data/")
-  # nvidia-powerd and thermald as Omarchy installs them.
-  File.write("#{root}/nvidia-powerd-load-state", 'loaded')
+  # thermald as Omarchy installs it.
   %w[is-enabled is-active].each { |property| File.write("#{root}/#{property}", 'yes') }
 end
 
@@ -132,12 +131,10 @@ def run_main(repo, env, *arguments)
   Open3.capture3(env, RbConfig.ruby, "#{repo}/setup/main.rb", *arguments)
 end
 
-# The whole setup, with the model, the udev rules, the systemd units, the powercap zone and the charger inside the
-# fixture instead of /sys and /etc.
+# The whole setup, with the model, the udev rules, the powercap zone and the charger inside the fixture instead of /sys and /etc.
 def run_setup(repo, env)
   root = env.fetch('SYSTEM_FIXTURE')
   call = "setup(product_version_file: #{"#{root}/product_version".inspect}, udev_rules_dir: #{"#{root}/udev-rules".inspect}, " \
-         "systemd_unit_dir: #{"#{root}/systemd-units".inspect}, " \
          "powercap_zone: #{"#{root}/powercap-zone".inspect}, charger_online_file: #{"#{root}/charger-online".inspect})"
   Open3.capture3(env, RbConfig.ruby, '-r', "#{repo}/setup/setup.rb", '-e', call)
 end
