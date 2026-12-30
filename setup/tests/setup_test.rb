@@ -369,9 +369,12 @@ end
 
 check('Codex configuration failures stop setup', :codex) do |repo, _home, _bin, env|
   assert run_operation(repo, env.merge('FAIL_COMMAND' => 'codex'), 'configure_codex').last.exitstatus == 1
-  _, error, status = run_operation(repo, env.merge('CODEX_CRASH' => '1'), 'configure_codex')
-  assert status.exitstatus == 1
-  assert error.include?('codex startup log') && error.include?('exited before replying'), error
+  # Setup notices the exit when it reads the reply in the first case, and when it writes in the second.
+  %w[before-reply before-next-request].each do |crash|
+    _, error, status = run_operation(repo, env.merge('CODEX_CRASH' => crash), 'configure_codex')
+    assert status.exitstatus == 1
+    assert error.include?('codex startup log') && error.include?('exited before replying'), "#{crash}: #{error}"
+  end
 end
 
 check('CLI installation copies Ruby directly without Bun or build tooling', :cli) do |repo, home, bin, env|

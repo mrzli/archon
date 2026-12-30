@@ -28,10 +28,7 @@ def configure_codex
         server.puts JSON.generate({ id: id, method: method, params: params })
         server.flush
         loop do
-          line = server.gets
-          raise 'Codex configuration writer exited before replying' unless line
-
-          response = JSON.parse(line)
+          response = JSON.parse(server.readline)
           next unless response['id'] == id
           raise response.fetch('error').fetch('message') if response['error']
 
@@ -40,6 +37,9 @@ def configure_codex
         server.puts JSON.generate({ method: 'initialized' }) if id.zero?
       end
       server.close_write
+    rescue EOFError, Errno::EPIPE
+      # An exit shows up in whichever comes first, reading a reply or writing a request.
+      raise 'Codex configuration writer exited before replying'
     end
   rescue StandardError
     log.rewind

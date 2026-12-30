@@ -8,11 +8,13 @@ state = ENV.fetch('SYSTEM_FIXTURE')
 case name
 when 'codex'
   warn 'codex startup log'
-  exit 1 if ENV['CODEX_CRASH']
   STDIN.each_line do |line|
     request = JSON.parse(line)
     next unless request.key?('id')
 
+    exit 1 if ENV['CODEX_CRASH'] == 'before-reply'
+    # Reopening closes the pipe, so the next write to it fails. STDIN.close would leave it open.
+    STDIN.reopen(File::NULL) if ENV['CODEX_CRASH'] == 'before-next-request'
     if request['method'] == 'config/batchWrite'
       edits = request.fetch('params').fetch('edits')
       File.write("#{state}/codex-edits.json", JSON.generate(edits))
