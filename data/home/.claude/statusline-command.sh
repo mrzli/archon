@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Claude Code status line mirroring the starship prompt:
-# directory (repo root bold cyan), git branch (italic cyan), git status (cyan),
-# followed by context, session (5h), and weekly (7d) usage.
+# hostname badge (only over SSH, bold black on yellow), directory (repo root
+# bold cyan), git branch (italic cyan), git status (cyan), followed by context,
+# session (5h), and weekly (7d) usage.
 
 input=$(cat)
 dir=$(printf '%s' "$input" | jq -r '.workspace.current_dir // .cwd // empty')
@@ -10,6 +11,7 @@ dir=$(printf '%s' "$input" | jq -r '.workspace.current_dir // .cwd // empty')
 CYAN=$'\e[36m'
 BCYAN=$'\e[1;36m'
 ICYAN=$'\e[3;36m'
+BADGE=$'\e[1;30;43m'
 RST=$'\e[0m'
 
 # Keep at most the last 2 components, prefixing "…/" when truncated.
@@ -27,6 +29,7 @@ truncate_path() {
 root=$(git -C "$dir" --no-optional-locks rev-parse --show-toplevel 2>/dev/null)
 
 out=""
+[ -n "$SSH_CONNECTION" ] && out+="${BADGE} ${HOSTNAME%%.*} ${RST} "
 if [ -n "$root" ]; then
   sub=${dir#"$root"}
   base=${root##*/}
