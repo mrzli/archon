@@ -216,23 +216,3 @@ raised.
 
 Without building anything, whole Claude Code sessions can already run on the
 desktop, over `ssh desktop` or with `herdr --remote desktop`.
-
-## 16. Check the laptop's 35 W limit under graphics load on battery
-
-Added 2026-12-30. For the user to check.
-
-`nvidia-powerd` raises the limit for long load from 35 W to 45 W when it starts
-on battery, and setup applies the limits again 30 seconds later
-([The laptop's processor power limit](../docs/laptop-power-limit.md)). A start
-on battery on 2026-12-30 ended with the right limits, 35 W and 60 W.
-
-Not known is whether `nvidia-powerd` raises the limit again while the graphics
-card is busy. When something uses the graphics card heavily on battery, run this
-during it and after it ends:
-
-```bash
-cat /sys/class/powercap/intel-rapl-mmio:0/constraint_{0,1}_power_limit_uw
-```
-
-Expect `35000000` and `60000000`. Then remove this item, and update the
-documentation, which says that this is not known.
