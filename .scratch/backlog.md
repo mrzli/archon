@@ -217,28 +217,22 @@ raised.
 Without building anything, whole Claude Code sessions can already run on the
 desktop, over `ssh desktop` or with `herdr --remote desktop`.
 
-## 16. Confirm the laptop's 35 W limit when it starts on battery
+## 16. Check the laptop's 35 W limit under graphics load on battery
 
 Added 2026-12-30. For the user to check.
 
-Remind at session start.
+`nvidia-powerd` raises the limit for long load from 35 W to 45 W when it starts
+on battery, and setup applies the limits again 30 seconds later
+([The laptop's processor power limit](../docs/laptop-power-limit.md)). A start
+on battery on 2026-12-30 ended with the right limits, 35 W and 60 W.
 
-Started on battery, the laptop had 45 W for long load instead of 35 W, because
-`nvidia-powerd` raises the limit when it starts. Setup now applies the limits
-again 30 seconds later
-([The laptop's processor power limit](../docs/laptop-power-limit.md)). This has
-not been tested on the laptop.
+Not known is whether `nvidia-powerd` raises the limit again while the graphics
+card is busy. When something uses the graphics card heavily on battery, run this
+during it and after it ends:
 
-1. Run setup, restart on battery, and wait a minute after the start. Then run:
+```bash
+cat /sys/class/powercap/intel-rapl-mmio:0/constraint_{0,1}_power_limit_uw
+```
 
-   ```bash
-   cat /sys/class/powercap/intel-rapl-mmio:0/constraint_{0,1}_power_limit_uw
-   ```
-
-   Expect `35000000` and `60000000`. If the first is `45000000`, the 30 seconds
-   may be too short.
-2. Run it again on battery while something uses the graphics card heavily, and
-   after that ends. `nvidia-powerd` may change the limit again then.
-
-Remove this item when both are right, and update the documentation, which says
-that the second is not known.
+Expect `35000000` and `60000000`. Then remove this item, and update the
+documentation, which says that this is not known.
