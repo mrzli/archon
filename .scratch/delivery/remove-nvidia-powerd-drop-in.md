@@ -18,5 +18,11 @@ The user approved this on 2026-12-30, after the live tests below. Base commit:
 - Footprint: the files of those three commits.
 - Depends on: nothing.
 - Model: a fork, on Opus, because the change is a revert and a few doc lines.
-- Status: in progress.
-- Times: started 2026-12-30 17:25.
+- Status: integrated.
+- Commits: f93b887, 8760514, and a commit with the review's wording fixes.
+- Times: started 2026-12-30 17:25, integrated 2026-12-30 17:27, 2 min.
+  Implementer 52 s.
+- Measurements: a fork. No restarts. Review on Opus 5.6: 0 blocking, 1 major,
+  2 minor, 2 nits, 1 fix round. The major finding was the drop-in still
+  installed on the laptop, which the user removes with a command. First checks
+  passed. 177k tokens.
