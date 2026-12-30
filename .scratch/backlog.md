@@ -216,24 +216,3 @@ raised.
 
 Without building anything, whole Claude Code sessions can already run on the
 desktop, over `ssh desktop` or with `herdr --remote desktop`.
-
-## 16. Check the laptop's power limits after a restart
-
-Added 2026-12-30. For the user to check.
-
-Remind at session start.
-
-The laptop's processor power limits follow the charger
-([The laptop's processor power limit](../docs/laptop-power-limit.md)). The live
-test on 2026-12-30 covered plugging in and unplugging, but not the start of the
-laptop.
-
-At the next restart that happens anyway, run this before running setup again:
-
-```bash
-cat /sys/class/powercap/intel-rapl-mmio:0/constraint_{0,1}_power_limit_uw
-```
-
-Expect `90000000` and `120000000` when started plugged in, or `35000000` and
-`60000000` when started on battery. Check both if convenient. Remove this item
-when the values are right.
