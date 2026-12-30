@@ -216,3 +216,22 @@ raised.
 
 Without building anything, whole Claude Code sessions can already run on the
 desktop, over `ssh desktop` or with `herdr --remote desktop`.
+
+## 16. Check the laptop's power limits after a restart
+
+Added 2026-12-30. For the user to check.
+
+Archon is getting a change that makes the laptop's processor power limits follow
+the charger, on the branch `power-limit-by-source`. A live test covers plugging
+in and unplugging, but not the start of the laptop.
+
+After `arc setup` has installed that change, and at the next restart that
+happens anyway, run this before running setup again:
+
+```bash
+cat /sys/class/powercap/intel-rapl-mmio:0/constraint_{0,1}_power_limit_uw
+```
+
+Expect `90000000` and `120000000` when started plugged in, or `35000000` and
+`60000000` when started on battery. Check both if convenient. Remove this item
+when the values are right.
