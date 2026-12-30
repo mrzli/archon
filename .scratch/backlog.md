@@ -216,3 +216,31 @@ raised.
 
 Without building anything, whole Claude Code sessions can already run on the
 desktop, over `ssh desktop` or with `herdr --remote desktop`.
+
+## 16. Keep the laptop's 35 W limit when it starts on battery
+
+Added 2026-12-30. Found by checking the limits after two restarts, before
+running setup.
+
+- Started plugged in: right, 90 W for long load and 120 W for short bursts.
+- Started on battery: 45 W for long load instead of 35 W. The 60 W for short
+  bursts was right, so the battery rule had run, and something most likely
+  raised the long load limit afterward.
+
+The laptop only uses more battery than intended under long load. Until this is
+fixed, [the documentation](../docs/laptop-power-limit.md) is wrong to say that
+the limits are set at every start.
+
+Applying the rule again, about four minutes after the start, brought back 35 W,
+and it stayed for the 2.5 minutes watched. So the change happens around startup
+and is not repeated continuously. What makes it is not known. Suspects:
+
+- The firmware, when `power-profiles-daemon` starts and sets the power profile.
+  It started about half a second after the rules ran.
+- `nvidia-powerd`.
+
+`thermald` is ruled out, because it was not running.
+
+First step: on battery, restart each service and switch the power profile, and
+see which one changes the limit. If switching the profile does, applying the
+rule once later in the start is not enough.
