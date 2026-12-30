@@ -231,16 +231,22 @@ The laptop only uses more battery than intended under long load. Until this is
 fixed, [the documentation](../docs/laptop-power-limit.md) is wrong to say that
 the limits are set at every start.
 
-Applying the rule again, about four minutes after the start, brought back 35 W,
-and it stayed for the 2.5 minutes watched. So the change happens around startup
-and is not repeated continuously. What makes it is not known. Suspects:
+The cause is `nvidia-powerd`, NVIDIA's Dynamic Boost service, which shifts power
+between the processor and the GPU and which Omarchy enables. On battery,
+restarting it changed 35 W to 45 W within 5 seconds. At startup it starts after
+the rules have run. Applying the rule again brought back 35 W, which stayed for
+the 2.5 minutes watched.
 
-- The firmware, when `power-profiles-daemon` starts and sets the power profile.
-  It started about half a second after the rules ran.
-- `nvidia-powerd`.
+Not known:
 
-`thermald` is ruled out, because it was not running.
+- Whether it changes the limit again under GPU load.
+- Whether switching the power profile also changes the limit. Doing so left
+  45 W as it was, but was not tried from 35 W.
 
-First step: on battery, restart each service and switch the power profile, and
-see which one changes the limit. If switching the profile does, applying the
-rule once later in the start is not enough.
+Options, not decided:
+
+- Apply the rule again each time `nvidia-powerd` starts, through a systemd
+  drop-in. The service does not signal when it has set the limit, so the
+  drop-in has to wait for the change or a short time.
+- Disable `nvidia-powerd`, which gives up Dynamic Boost.
+- Accept 45 W after a start on battery and correct the documentation.
