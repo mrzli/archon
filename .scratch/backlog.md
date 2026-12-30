@@ -217,36 +217,28 @@ raised.
 Without building anything, whole Claude Code sessions can already run on the
 desktop, over `ssh desktop` or with `herdr --remote desktop`.
 
-## 16. Keep the laptop's 35 W limit when it starts on battery
+## 16. Confirm the laptop's 35 W limit when it starts on battery
 
-Added 2026-12-30. Found by checking the limits after two restarts, before
-running setup.
+Added 2026-12-30. For the user to check.
 
-- Started plugged in: right, 90 W for long load and 120 W for short bursts.
-- Started on battery: 45 W for long load instead of 35 W. The 60 W for short
-  bursts was right, so the battery rule had run, and something most likely
-  raised the long load limit afterward.
+Remind at session start.
 
-The laptop only uses more battery than intended under long load. Until this is
-fixed, [the documentation](../docs/laptop-power-limit.md) is wrong to say that
-the limits are set at every start.
+Started on battery, the laptop had 45 W for long load instead of 35 W, because
+`nvidia-powerd` raises the limit when it starts. Setup now applies the limits
+again 30 seconds later
+([The laptop's processor power limit](../docs/laptop-power-limit.md)). This has
+not been tested on the laptop.
 
-The cause is `nvidia-powerd`, NVIDIA's Dynamic Boost service, which shifts power
-between the processor and the GPU and which Omarchy enables. On battery,
-restarting it changed 35 W to 45 W within 5 seconds. At startup it starts after
-the rules have run. Applying the rule again brought back 35 W, which stayed for
-the 2.5 minutes watched.
+1. Run setup, restart on battery, and wait a minute after the start. Then run:
 
-Not known:
+   ```bash
+   cat /sys/class/powercap/intel-rapl-mmio:0/constraint_{0,1}_power_limit_uw
+   ```
 
-- Whether it changes the limit again under GPU load.
-- Whether switching the power profile also changes the limit. Doing so left
-  45 W as it was, but was not tried from 35 W.
+   Expect `35000000` and `60000000`. If the first is `45000000`, the 30 seconds
+   may be too short.
+2. Run it again on battery while something uses the graphics card heavily, and
+   after that ends. `nvidia-powerd` may change the limit again then.
 
-Options, not decided:
-
-- Apply the rule again each time `nvidia-powerd` starts, through a systemd
-  drop-in. The service does not signal when it has set the limit, so the
-  drop-in has to wait for the change or a short time.
-- Disable `nvidia-powerd`, which gives up Dynamic Boost.
-- Accept 45 W after a start on battery and correct the documentation.
+Remove this item when both are right, and update the documentation, which says
+that the second is not known.
