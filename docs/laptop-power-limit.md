@@ -11,7 +11,7 @@ The Lenovo Legion Pro 7 (Core Ultra 9 275HX) starts with its processor held to 3
 | Plugged in | 90 W | 120 W |
 | Battery | 35 W | 60 W |
 
-On battery, the limit for long load does not stay at 35 W. It can be anywhere from 35 to 45 W ([After nvidia-powerd changes it](#after-nvidia-powerd-changes-it)).
+On battery, the limit for long load does not always stay at 35 W. After a start on battery or after graphics load, it can be up to 45 W ([After nvidia-powerd changes it](#after-nvidia-powerd-changes-it)).
 
 Plugged in means that `ADP0`, the laptop's own charger connection, is online. Whether it is also online when charging over USB-C has not been checked.
 
@@ -53,7 +53,7 @@ The power saver profile does not change these limits. They stayed at 35 W and 60
 
 Restarting `nvidia-powerd` on battery raised the limit from 35 W to 45 W. That it also makes the changes under graphics load is likely, but was not tested separately.
 
-The rules set the limits again the next time the charger is connected or disconnected. Until then, the laptop can use up to 10 W more than intended for long load on battery. This is accepted, because the limits matter most when plugged in, where they hold. Applying the rules again after `nvidia-powerd` starts was tried. It brought back 35 W only until the next graphics load. Disabling the service would give up the extra power it can give the graphics card.
+The limits are set again the next time the charger is connected or disconnected, or when setup runs. Until then, the laptop can use up to 10 W more than intended for long load on battery. This is accepted, because the limits matter most when plugged in, where they hold. Applying the rules again after `nvidia-powerd` starts was tried. It brought back 35 W only until the next graphics load. Disabling the service would give up the extra power it can give the graphics card.
 
 ## Check the limits
 
@@ -66,7 +66,7 @@ systemctl is-enabled thermald
 The first line is `1` when plugged in and `0` on battery. The limits after it are in microwatts:
 
 - Plugged in, expect `90000000` and `120000000`.
-- On battery, expect `35000000` and `60000000` right after unplugging. After a start on battery or graphics load, the first can be up to `45000000`.
+- On battery, expect `35000000` and `60000000` right after unplugging. After a start on battery, or after graphics load on battery, the first can be up to `45000000`.
 
 Check both power sources without graphics load, and wait a minute after unplugging or plugging in to see that the limits stay. Also unplug, plug in again after about 20 seconds, and check a minute later that the higher limits are still set. Expect `disabled` for `thermald`. The firmware has limits of its own, and the lower of the two applies.
 
