@@ -602,7 +602,7 @@ end
 
 DISABLE_THERMALD = %w[sudo systemctl disable --now thermald.service].freeze
 
-check('the laptop gets the power limit rule after thermald stops, and a second run needs no sudo', :laptop) do |repo, _home, _bin, env|
+check('the laptop gets the power limit rules after thermald stops, and a second run needs no sudo', :laptop) do |repo, _home, _bin, env|
   assert configure_laptop(repo, env).empty?
   assert sudo_calls(env) == [DISABLE_THERMALD, *apply_rule_calls(repo, env)]
   assert power_limits(env) == PLUGGED_IN_LIMITS
@@ -612,7 +612,7 @@ check('the laptop gets the power limit rule after thermald stops, and a second r
   assert commands(env).drop(first_run_count).none? { |args| args.first == 'sudo' }
 end
 
-check('a different installed power limit rule is replaced and applied', :laptop) do |repo, _home, _bin, env|
+check('a different installed power limit rules file is replaced and applied', :laptop) do |repo, _home, _bin, env|
   state = env.fetch('SYSTEM_FIXTURE')
   %w[is-enabled is-active].each { |property| File.write("#{state}/#{property}", 'no') }
   File.write("#{state}/udev-rules/#{RULE}", "# old rule\n")
@@ -621,7 +621,7 @@ check('a different installed power limit rule is replaced and applied', :laptop)
   assert File.read("#{state}/udev-rules/#{RULE}") == File.read("#{repo}/data/system/etc/udev/rules.d/#{RULE}")
 end
 
-check('an installed rule is applied again, without installing it, when either live limit differs', :laptop) do |repo, _home, _bin, env|
+check('installed rules are applied again, without installing them, when either live limit differs', :laptop) do |repo, _home, _bin, env|
   configure_laptop(repo, env)
   [0, 1].each do |index|
     File.write("#{powercap_zone(env)}/constraint_#{index}_power_limit_uw", "45000000\n")
@@ -664,7 +664,7 @@ check('limits of the other power source are replaced', :laptop) do |repo, _home,
   end
 end
 
-check('a missing charger gets the rule installed but not triggered', :laptop) do |repo, _home, _bin, env|
+check('a missing charger gets the rules installed but not triggered', :laptop) do |repo, _home, _bin, env|
   File.delete(charger_online_file(env))
   assert configure_laptop(repo, env).empty?
   assert sudo_calls(env) == [DISABLE_THERMALD, install_rule_call(repo, env), RELOAD_RULES]
@@ -673,7 +673,7 @@ check('a missing charger gets the rule installed but not triggered', :laptop) do
   assert sudo_calls(env).length == before
 end
 
-check('a missing powercap zone gets the rule installed but not triggered', :laptop) do |repo, _home, _bin, env|
+check('a missing powercap zone gets the rules installed but not triggered', :laptop) do |repo, _home, _bin, env|
   FileUtils.rm_r(powercap_zone(env))
   assert configure_laptop(repo, env).empty?
   assert sudo_calls(env) == [DISABLE_THERMALD, install_rule_call(repo, env), RELOAD_RULES]
@@ -699,7 +699,7 @@ check('thermald that is only enabled or only running is disabled', :laptop) do |
   end
 end
 
-check('the laptop without thermald only gets the power limit rule', :laptop) do |repo, _home, _bin, env|
+check('the laptop without thermald only gets the power limit rules', :laptop) do |repo, _home, _bin, env|
   # systemctl fails both checks for a unit that does not exist.
   %w[is-enabled is-active].each { |property| File.write("#{env.fetch('SYSTEM_FIXTURE')}/#{property}", 'not-found') }
   configure_laptop(repo, env)
@@ -710,6 +710,29 @@ check('another model keeps its power limits and thermald', :laptop) do |repo, _h
   configure_laptop(repo, env, product_version: 'XPS 14 9440')
   assert commands(env).empty?
   assert Dir.empty?("#{env.fetch('SYSTEM_FIXTURE')}/udev-rules")
+end
+
+check('the power limit rules are valid, and follow the zone and the charger that setup compares', :none) do |_repo, _home, _bin, _env|
+  rules_file = "#{REPO_ROOT}/data/system/etc/udev/rules.d/#{RULE}"
+  output, status = Open3.capture2e('udevadm', 'verify', rules_file)
+  assert status.success?, output
+
+  main = File.read("#{REPO_ROOT}/setup/main.rb")
+  zone = main[/powercap_zone: '([^']+)'/, 1]
+  charger_online = main[/charger_online_file: '([^']+)'/, 1]
+  charger = File.basename(File.dirname(charger_online))
+  rules = File.read(rules_file).gsub(/\\\n\s*/, '').lines.grep(/\AACTION/)
+  assert rules.all? { |rule| rule.include?('ACTION=="add|change"') }
+  charger_rules, zone_rules = rules.partition { |rule| rule.include?('SUBSYSTEM=="power_supply"') }
+  assert charger_rules.length == 1
+  [%(KERNEL=="#{charger}"), %(TEST=="#{zone}"), %(RUN+="/usr/bin/udevadm trigger #{zone}")].each do |part|
+    assert charger_rules.first.include?(part), part
+  end
+  assert zone_rules.length == 2
+  %w[1 0].zip(zone_rules).each do |online, rule|
+    assert rule.include?(%(KERNEL=="#{File.basename(zone)}"))
+    assert rule.include?(%(PROGRAM=="/usr/bin/grep -qx #{online} #{charger_online}"))
+  end
 end
 
 check('setup reads the model and configures the laptop', :full) do |repo, _home, _bin, env|

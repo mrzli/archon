@@ -49,7 +49,7 @@ The first line is `1` when plugged in and `0` on battery. The limits after it ar
 - Plugged in, expect `90000000` and `120000000`.
 - On battery, expect `35000000` and `60000000`.
 
-Check both power sources, and wait a minute after unplugging or plugging in to see that the limits stay. Expect `disabled` for `thermald`. The firmware has limits of its own, and the lower of the two applies.
+Check both power sources, and wait a minute after unplugging or plugging in to see that the limits stay. Also unplug, plug in again after about 20 seconds, and check a minute later that the higher limits are still set. Expect `disabled` for `thermald`. The firmware has limits of its own, and the lower of the two applies.
 
 ## Undo
 
