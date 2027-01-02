@@ -9,8 +9,8 @@ untracked `.claude/settings.local.json`.
 
 ## 8. Retest the NVIDIA freeze when external monitors wake
 
-Added 2026-12-10. Highest priority. Retest started 2026-12-30, check the result
-on 2027-01-01.
+Added 2026-12-10. Highest priority. Retest started 2026-12-30, result
+checked 2027-01-02.
 
 Remind at session start.
 
@@ -29,19 +29,32 @@ The report says that both monitors were on the NVIDIA GPU. On 2026-12-30, only
 HDMI-A-1 was, and DP-2 was on the Intel GPU. The report names the same ports, so
 the setup was probably the same then.
 
-Result so far, on driver 620.85.02 with both monitors connected: one valid wake
-on 2026-12-30 at 22:25:54, after the GPU was powered down for about 3 minutes.
-There was no freeze and no driver error.
+Result from 2026-12-30 22:18 to 2027-01-02 09:08, in one boot on driver
+620.85.02 and kernel 7.3.11-2-omarchy, with both monitors connected: 8 valid
+wakes, no freeze, and no hung-task, DIFR, or Xid message in the kernel log. Four
+of the wakes logged `HDMI FRL link training failed`, with no freeze after it.
+
+While the displays were off, HDMI-A-1 also disconnected and reconnected about
+270 times, typically 8 minutes apart. Each reconnect powered up the GPU and made
+Hyprland set the display mode again, also without a freeze. These are not valid
+wakes, because nobody returned to the machine.
+
+The result is not conclusive. Three freezes in a week of use is about one every
+two days, so 2.5 days without one can be luck. The November logs are gone, so the
+number of wakes per freeze then is unknown. The laptop in the Omarchy report
+below froze on 3 of 140 wakes.
 
 Steps:
 
 1. Use the machine normally with both monitors for a day or two, and let the
    screen lock and the displays turn off from idle.
-2. On 2027-01-01, count the valid wakes and look for freeze traces since
-   2026-12-30. A wake is valid when the displays were off long enough for the
-   GPU to power down. The kernel then logs
-   `nvidia 0000:02:00.0: Enabling HDA controller` when the monitors wake. Count
-   only wakes with HDMI-A-1 connected.
+2. Count the valid wakes and look for freeze traces since 2026-12-30. A wake is
+   valid when the displays were off long enough for the GPU to power down. The
+   kernel then logs `nvidia 0000:02:00.0: Enabling HDA controller` when the
+   monitors wake. Count only messages that `omarchy-shell` follows with
+   `idle-monitor: active` within about 4 seconds, because the HDMI-A-1
+   reconnects log the same kernel message. Count only wakes with HDMI-A-1
+   connected.
 3. If it froze, collect the hung-task traces from the affected boot's kernel log
    (`journalctl -k -b -1` for the previous boot) and draft a report for
    NVIDIA#1205. Otherwise, draft a short note there with the driver version and
