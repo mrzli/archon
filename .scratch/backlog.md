@@ -7,10 +7,11 @@ An item with the line `Remind at session start.` is shown when a new Claude
 Code chat opens in this repository, through a `SessionStart` hook in the
 untracked `.claude/settings.local.json`.
 
-## 8. Retest the NVIDIA freeze when external monitors wake
+## 8. Retest the NVIDIA freeze when external monitors wake (paused until about 2027-01-12)
 
 Added 2026-12-10. Highest priority. Retest started 2026-12-30, result
-checked 2027-01-02.
+checked 2027-01-02. Paused since then, because the user is away from the external
+monitors and expects to have them again around 2027-01-12.
 
 Remind at session start.
 
@@ -46,9 +47,12 @@ below froze on 3 of 140 wakes.
 
 Steps:
 
-1. Use the machine normally with both monitors for a day or two, and let the
-   screen lock and the displays turn off from idle.
-2. Count the valid wakes and look for freeze traces since 2026-12-30. A wake is
+1. Once the monitors are back, use the machine normally with both for about 5
+   more days, and let the screen lock and the displays turn off from idle. With
+   the first 2.5 days, that makes about a week, as long as the period with the
+   three freezes. Note the date it resumes and the driver version, which may have
+   changed.
+2. Count the valid wakes and look for freeze traces since it resumed. A wake is
    valid when the displays were off long enough for the GPU to power down. The
    kernel then logs `nvidia 0000:02:00.0: Enabling HDA controller` when the
    monitors wake. Count only messages that `omarchy-shell` follows with
